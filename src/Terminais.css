@@ -1,82 +1,241 @@
-/* Terminais (sprint 4, dev 2): estado vazio, orquestrador e seletores. Fica fora do App.css para não colidir com os modais. */
+/* Terminais: abas, cabeçalho, estado vazio, orquestrador e seletores. Neomorfismo com os tokens do neo.css. */
 
-/* Estado vazio (tela 09 com as ações da 11b): mascote (96 px) centralizado, texto e duas ações. */
-.term-vazio {
-  position: absolute;
-  inset: 0;
+.term-surface {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 24px;
-  text-align: center;
-  color: var(--text-muted);
+  min-height: 0;
 }
-.term-vazio h2 {
-  margin: 4px 0 0;
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--text-strong);
+
+.term-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--bg-0);
 }
-.term-vazio p {
-  margin: 0;
-  line-height: 1.55;
-}
-.term-vazio-acoes {
+
+/* ----- Faixa de abas: a mesma linguagem do menu principal ----- */
+
+.term-bar {
   display: flex;
-  gap: 10px;
-  margin-top: 6px;
-}
-.term-vazio-acoes button {
-  height: 36px;
-  padding: 0 16px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--bg-2);
-  color: var(--text-strong);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.term-vazio-acoes .term-vazio-principal {
-  border-color: transparent;
-  background: var(--accent);
-  color: var(--on-accent);
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--bg-neo);
 }
 
-/* Seletor do "+" (sprint 4, item 4): cartão sólido, sem vidro nem desfoque. Kit neomórfico: sombra elevada e raio 24. */
-.scrim .chooser {
-  background: var(--neo-cartao);
-  border: 0;
-  border-radius: var(--neo-r-modal);
-  box-shadow: var(--neo-elevado);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-/* ----- Abas do orquestrador (design v3, tela 11): 113 px a ativa, 86 px as outras ----- */
-
-.term-bar .term-pill {
-  width: 86px;
-  flex: none;
-  box-sizing: border-box;
-  overflow: hidden;
-}
-
-.term-bar .term-pill.active {
-  width: 113px;
-}
-
-.term-pill-nome {
-  flex: 1 1 auto;
+.term-abas-caixa {
+  position: relative;
+  flex: 1 1 0;
   min-width: 0;
+}
+
+.term-abas {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  height: var(--ui-alt-g);
+  box-sizing: border-box;
+  padding: 0 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: var(--neo-r-pilula);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+/* A régua não aparece nem alarga a faixa: só serve para medir. */
+.term-abas-reguas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.term-abas.term-abas-regua {
+  position: absolute;
+  width: max-content;
+  max-width: none;
+  overflow: visible;
+  visibility: hidden;
+}
+
+.term-aba {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 32px; /* item de 32 px numa pílula de 40 px, como no menu principal */
+  border-radius: var(--neo-r-pilula);
+  color: var(--neo-texto-2);
+}
+
+.term-aba:hover {
+  color: var(--neo-texto);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+.term-aba.ativa {
+  color: var(--accent);
+  box-shadow: var(--neo-afundado);
+}
+
+.term-aba-nome {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--neo-r-pilula);
+  background: transparent;
+  color: inherit;
+  font-size: var(--ui-texto);
   white-space: nowrap;
 }
 
-/* ----- Bolinha de estado (item 2): trabalhando pulsa em verde; parado cinza; erro vermelho; concluido verde fixo ----- */
+.term-aba-fechar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--ui-alt-p);
+  height: var(--ui-alt-p);
+  margin-right: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--neo-r-pilula);
+  background: transparent;
+  color: var(--neo-texto-2);
+}
+
+button.term-aba-fechar:hover {
+  color: var(--error);
+}
+
+.term-aba button:focus-visible {
+  outline: var(--neo-foco-largura) solid var(--accent);
+  outline-offset: -2px; /* por dentro: a pílula rola e cortaria um contorno externo */
+}
+
+.term-mais {
+  font-size: var(--ui-texto-titulo);
+  line-height: 1;
+}
+
+/* ----- Painel de cada terminal ----- */
+
+/* Os terminais ficam montados; só o visível aparece. */
+.term-row {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.term-pane {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-0);
+  container-type: inline-size;
+}
+
+.term-pane-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: var(--bar-h);
+  padding: 0 8px 0 12px;
+  background: var(--bg-neo);
+  font-size: var(--ui-texto);
+}
+
+.term-pane-nome {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.term-pane-title {
+  color: var(--neo-texto-2);
+}
+
+.term-pane.active .term-pane-title {
+  color: var(--neo-texto);
+}
+
+.model-btn-caixa {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.ui-botao.model-btn {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Sem espaço, o nome (que repete o modelo do botão) sai e o botão fica inteiro. */
+@container (max-width: 520px) {
+  .term-pane-head:has(.model-btn) .term-pane-nome {
+    display: none;
+  }
+}
+
+.term-slot {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 10px;
+}
+
+.term-host {
+  width: 100%;
+  height: 100%;
+}
+
+/* ----- Popover de modelo e esforço ----- */
+
+.model-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.model-pop-titulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.model-emblem {
+  flex: none;
+  color: currentColor;
+}
+
+.model-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 260px;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.model-effort {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 4px 4px;
+}
+
+/* ----- Bolinha de estado: trabalhando pulsa; parado cinza; erro vermelho; concluído fixo ----- */
 
 .estado-dot {
   display: inline-block;
@@ -84,7 +243,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--text-muted);
+  background: var(--neo-texto-2);
 }
 
 .estado-dot.trabalhando {
@@ -116,15 +275,48 @@
   }
 }
 
-/* ----- Modo orquestrador (item 3): centro grande e filhos em cartões embaixo ----- */
+/* ----- Estado vazio: mascote (96 px), texto e duas ações ----- */
+
+.term-vazio {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 12px;
+  padding: 24px;
+  overflow: auto;
+  text-align: center;
+  color: var(--neo-texto-2);
+  font-size: var(--ui-texto);
+}
+
+.term-vazio > * {
+  flex: none;
+}
+
+.term-vazio p {
+  max-width: 440px;
+  margin: 0;
+  line-height: 1.55;
+}
+
+.term-vazio-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px;
+}
+
+/* ----- Modo orquestrador: centro grande e filhos em cartões embaixo ----- */
 
 .orq {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  background: var(--border);
 }
 
 .orq-centro {
@@ -133,261 +325,139 @@
 }
 
 .orq-filhos {
-  flex: 0 0 auto;
-  max-height: 42%;
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
+  max-height: 42%;
+  padding: 10px 8px;
   overflow: auto;
-  background: var(--bg-1);
+  background: var(--bg-neo);
 }
 
 .orq-filhos-cab {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 12px;
+  gap: 4px 12px;
+  padding: 0 6px;
 }
 
 .orq-filhos-titulo {
-  color: var(--text-strong);
+  color: var(--neo-texto);
+  font-size: var(--ui-texto);
   font-weight: 600;
 }
 
 .orq-cartoes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 14px;
+  padding: 6px;
 }
 
 .orq-cartao {
   display: flex;
   gap: 10px;
   min-width: 0;
-  padding: 10px 12px;
-  background: var(--bg-2);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--border);
-  border-radius: 8px;
+  padding: 12px;
+  border-radius: var(--neo-r-card);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-elevado-pequeno);
   cursor: pointer;
   text-align: left;
 }
 
-.orq-cartao:hover,
+.orq-cartao:hover {
+  box-shadow: var(--neo-hover);
+}
+
+.orq-cartao:active {
+  box-shadow: var(--neo-afundado);
+}
+
 .orq-cartao:focus-visible {
-  border-color: var(--text-muted);
-  outline: none;
-}
-
-.orq-cartao-corpo {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.orq-cartao-topo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-}
-
-.orq-cartao-nome {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-strong);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.orq-cartao-modelo {
-  font-size: 11px;
-}
-
-.orq-ultima {
-  margin-top: 2px;
-  padding: 4px 6px;
-  background: var(--bg-0);
-  border-radius: 4px;
-  font-family: ui-monospace, Menlo, "SF Mono", monospace;
-  font-size: 11px;
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.orq-cartao-rodape {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 11px;
-  min-width: 0;
-}
-
-.orq-cartao-rodape span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.estado-chip {
-  flex: none;
-  padding: 1px 7px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.estado-chip.trabalhando,
-.estado-chip.concluido {
-  color: var(--success);
-}
-
-.estado-chip.erro {
-  color: var(--error);
-}
-
-/* ----- Kit neomórfico (passo 2): abas com mascote, botões de estado vazio e modais.
-   Tokens em neo.css. Botão secundário nos 5 estados: normal, hover, pressionado, foco e desativado. ----- */
-
-/* Faixa de abas: superfície neomórfica. Aba inativa elevada, ativa afundada. */
-.term-bar {
-  background: var(--bg-neo);
-}
-
-.term-bar .term-pill {
-  background: var(--bg-neo);
-  border: 0;
-  border-radius: var(--neo-r-aba);
-  height: var(--neo-h-aba);
-  color: var(--neo-texto-2);
-  box-shadow: var(--neo-elevado-pequeno);
-}
-
-.term-bar .term-pill:hover {
-  box-shadow: var(--neo-hover);
-  color: var(--neo-texto);
-}
-
-.term-bar .term-pill.active {
-  box-shadow: var(--neo-afundado);
-  color: var(--neo-texto);
-}
-
-.term-bar .pill-add {
-  background: var(--bg-neo);
-  border: 0;
-  border-radius: var(--neo-r-quadrado);
-  color: var(--neo-texto);
-  box-shadow: var(--neo-elevado-pequeno);
-}
-
-.term-bar .pill-add:hover {
-  box-shadow: var(--neo-hover);
-}
-
-.term-bar .pill-add:active {
-  box-shadow: var(--neo-afundado);
-}
-
-/* Foco pelo teclado: contorno de 2 px no acento, com 4 px de folga (item 50). */
-.term-bar .term-pill:focus-visible,
-.term-bar .pill-add:focus-visible,
-.term-vazio-acoes button:focus-visible,
-.launch-modal .modal-foot button:focus-visible,
-.launch-modal .choice-row:focus-visible {
   outline: var(--neo-foco-largura) solid var(--accent);
   outline-offset: var(--neo-foco-folga);
 }
 
-/* Botão secundário (estado vazio e rodapé do modal): elevado, afundado ao pressionar, desativado sem sombra. */
-.term-vazio-acoes button:not(.term-vazio-principal),
-.launch-modal .modal-foot button {
-  height: var(--neo-h-pilula);
-  padding: 0 20px;
-  border: 0;
-  border-radius: var(--neo-r-pilula);
-  background: var(--bg-neo);
+.orq-cartao-corpo {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.orq-cartao-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.orq-cartao-cor {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.orq-cartao-nome {
+  flex: 1 0 auto;
   color: var(--neo-texto);
-  box-shadow: var(--neo-elevado-pequeno);
-  transition: box-shadow 120ms ease, color 120ms ease;
+  font-size: var(--ui-texto);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.term-vazio-acoes button:not(.term-vazio-principal):hover:not(:disabled),
-.launch-modal .modal-foot button:hover:not(:disabled) {
-  box-shadow: var(--neo-hover);
+.orq-cartao-modelo,
+.orq-cartao-rodape {
+  color: var(--neo-texto-2);
+  font-size: var(--ui-texto-p);
 }
 
-.term-vazio-acoes button:not(.term-vazio-principal):active:not(:disabled),
-.launch-modal .modal-foot button:active:not(:disabled) {
+.orq-ultima {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 8px;
+  border-radius: var(--neo-r-chip-letra);
   box-shadow: var(--neo-afundado);
+  color: var(--neo-texto-2);
+  font-family: ui-monospace, Menlo, "SF Mono", monospace;
+  font-size: var(--ui-texto-p);
 }
 
-.term-vazio-acoes button:not(.term-vazio-principal):disabled,
-.launch-modal .modal-foot button:disabled {
-  color: var(--neo-desativado);
-  box-shadow: none;
-  cursor: not-allowed;
+.orq-cartao-rodape {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
 }
 
-/* Botão primário: acento com texto escuro (#17181e, igual a --bg-0). */
-.term-vazio-acoes .term-vazio-principal {
-  height: var(--neo-h-pilula);
-  padding: 0 20px;
-  border: 0;
-  border-radius: var(--neo-r-pilula);
-  background: var(--accent);
-  color: var(--on-accent);
-  box-shadow: var(--neo-elevado-pequeno);
+/* ----- Modal de novo terminal e seletor do "+" ----- */
+
+.launch-corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.term-vazio-acoes .term-vazio-principal:hover:not(:disabled) {
-  box-shadow: var(--neo-hover);
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
 }
 
-.term-vazio-acoes .term-vazio-principal:active:not(:disabled) {
-  box-shadow: var(--neo-afundado);
+.launch-teclas {
+  align-self: center;
+  margin-right: auto;
 }
 
-.term-vazio-acoes .term-vazio-principal:disabled {
-  background: var(--neo-desativado);
-  box-shadow: none;
-  cursor: not-allowed;
-}
-
-/* Modais de terminal: véu #0b0c10 a 60% e cartão sólido com sombra elevada. Sem vidro. */
-.scrim.launch-scrim,
-.scrim.chooser-scrim {
-  background: var(--neo-veu);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-.scrim .modal.launch-modal {
-  background: var(--neo-cartao);
-  background-image: none;
-  border: 0;
-  border-radius: var(--neo-r-modal);
-  box-shadow: var(--neo-elevado);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-/* Itens da lista de modelo e esforço: raio de item de menu; em hover e ativo, afundados. */
-.launch-modal .choice-row {
-  border-radius: var(--neo-r-item-menu);
-}
-
-.launch-modal .choice-row:hover,
-.launch-modal .choice-row.active {
-  box-shadow: var(--neo-afundado);
+.chooser-term {
+  padding: 4px 0;
+  overflow: hidden;
 }

@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { buildLayout, corDaBranch, MAIN, parseGraph, tempoRelativo } from "./gitGrafo";
+import { buildLayout, corDaBranch, parseGraph, tempoRelativo } from "./gitGrafo";
+import { DesignIcon } from "./DesignIcon";
+import { Botao, Campo, Cartao, Dica, ItemLista, Lista, MenuSegmentado, TextoCortavel, type ItemMenu } from "./ui";
+import "./GitPainel.css";
 
 /** Painel Git da coluna direita: Status, Branches, Histórico e Diff. Dados reais; nenhum texto cru na tela. */
 
 type GitTab = "status" | "branches" | "log" | "diff";
 
-const GIT_TABS: [GitTab, string][] = [
-  ["status", "Status"],
-  ["branches", "Branches"],
-  ["log", "Histórico"],
-  ["diff", "Diff"],
+const GIT_TABS: ItemMenu<GitTab>[] = [
+  { id: "status", rotulo: "Status", icone: <DesignIcon name="ok" size={14} /> },
+  { id: "branches", rotulo: "Branches", icone: <DesignIcon name="git-branches" size={14} /> },
+  { id: "log", rotulo: "Histórico", icone: <DesignIcon name="commit" size={14} /> },
+  { id: "diff", rotulo: "Diff", icone: <DesignIcon name="git-modificado" size={14} /> },
 ];
 
 /** Uma branch local ou remota, como devolvida por git_branch_info. */
@@ -84,7 +87,6 @@ const pastaDoArquivo = (p: string) => {
   const i = p.lastIndexOf("/");
   return i >= 0 ? p.slice(0, i) : "raiz do projeto";
 };
-const nomeDaPasta = (root: string) => root.split(/[\\/]/).filter(Boolean).pop() ?? root;
 
 export function GitPainel({
   root,
@@ -117,12 +119,11 @@ export function GitPainel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, version, root]);
 
-  const pasta = nomeDaPasta(root);
   const pronto = carga && carga.tab === tab ? carga : null;
 
   let corpo;
   if (!pronto) {
-    corpo = <p className="muted small">Lendo o Git…</p>;
+    corpo = <p className="ui-nota">Lendo o Git…</p>;
   } else if (!pronto.ok) {
     corpo = tab === "diff" && pronto.erro.includes("main") ? (
       <Aviso texto="A comparação precisa de uma branch chamada main." />
@@ -130,31 +131,29 @@ export function GitPainel({
       <Aviso texto="Não foi possível ler o Git desta pasta." />
     );
   } else if (tab === "status") {
-    corpo = <StatusView texto={String(pronto.dados)} pasta={pasta} />;
+    corpo = <StatusView texto={String(pronto.dados)} />;
   } else if (tab === "branches") {
-    corpo = <BranchesView lista={pronto.dados as BranchInfo[]} pasta={pasta} />;
+    corpo = <BranchesView lista={pronto.dados as BranchInfo[]} />;
   } else if (tab === "log") {
-    corpo = <HistoryView texto={String(pronto.dados)} pasta={pasta} />;
+    corpo = <HistoryView texto={String(pronto.dados)} />;
   } else {
-    corpo = <DiffView lista={pronto.dados as BranchDiffFile[]} pasta={pasta} />;
+    corpo = <DiffView lista={pronto.dados as BranchDiffFile[]} />;
   }
 
   return (
     <div className="gp">
-      <nav className="gp-tabs" role="tablist" aria-label="Visões do Git">
-        {GIT_TABS.map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
-            {label}
-          </button>
-        ))}
-      </nav>
+      <MenuSegmentado rotulo="Visões do Git" itens={GIT_TABS} valor={tab} onMudar={setTab} esticar />
       {corpo}
     </div>
   );
 }
 
 function Aviso({ texto }: { texto: string }) {
-  return <p className="gp-aviso">{texto}</p>;
+  return (
+    <Cartao variante="afundado">
+      <p className="ui-nota">{texto}</p>
+    </Cartao>
+  );
 }
 
 /** Barra afundada com um ou mais trechos coloridos, proporcionais à escala. */
@@ -205,7 +204,7 @@ function Selo({ letra }: { letra: "M" | "A" | "D" }) {
   return <span className={`gp-selo gp-selo-${letra.toLowerCase()}`}>{letra}</span>;
 }
 
-function StatusView({ texto, pasta }: { texto: string; pasta: string }) {
+function StatusView({ texto }: { texto: string }) {
   const s = parseGitStatus(texto);
   const [mensagem, setMensagem] = useState("");
   const total = s.files.length;
@@ -217,12 +216,18 @@ function StatusView({ texto, pasta }: { texto: string; pasta: string }) {
   const contagem = (kind: FileKind) => s.files.filter((f) => kindOf(f.code) === kind).length;
   const commitRotulo = `Fazer commit${total ? ` de ${total} ${total === 1 ? "arquivo" : "arquivos"}` : ""}`;
 
+  // "em dia com origin/main" vira duas linhas: o estado e o nome remoto, sem quebrar no meio.
+  const remoto = s.upstream && s.sync.endsWith(s.upstream) ? s.upstream : null;
+  const estado = remoto ? s.sync.slice(0, -remoto.length).trim() : s.sync;
+
   return (
     <>
-      <p className="gp-sub">
-        Branch <strong>{s.branch}</strong> · {s.sync}
-      </p>
-      <section className="gp-card gp-status">
+      <div className="gp-sub">
+        <TextoCortavel texto={s.branch} className="gp-sub-branch" />
+        <TextoCortavel texto={estado} />
+        {remoto && <TextoCortavel texto={remoto} />}
+      </div>
+      <Cartao className="gp-status">
         <div className="gp-anel-wrap">
           <Anel total={total} partes={grupos.map((g) => ({ valor: contagem(g.kind), cor: g.cor }))} />
           <div className="gp-anel-centro">
@@ -241,44 +246,41 @@ function StatusView({ texto, pasta }: { texto: string; pasta: string }) {
             </li>
           ))}
         </ul>
-      </section>
+      </Cartao>
 
-      <div className="gp-titulo">Arquivos · {total}</div>
+      <h3 className="gp-titulo">Arquivos · {total}</h3>
       {total === 0 ? (
-        <p className="gp-aviso">Nenhum arquivo alterado.</p>
+        <Aviso texto="Nenhum arquivo alterado." />
       ) : (
-        <section className="gp-card gp-lista">
-          <ul>
-            {s.files.map((f) => {
-              const kind = kindOf(f.code);
-              return (
-                <li key={f.path + f.code}>
-                  <div className="gp-linha-texto">
-                    <span className="gp-nome-arq">{nomeDoArquivo(f.path)}</span>
-                    <span className="gp-pasta">{pastaDoArquivo(f.path)}</span>
-                  </div>
-                  <Selo letra={seloDe(kind)} />
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        <Cartao className="gp-lista">
+          <Lista>
+            {s.files.map((f) => (
+              <ItemLista
+                key={f.path + f.code}
+                titulo={nomeDoArquivo(f.path)}
+                sub={pastaDoArquivo(f.path)}
+                textoCompleto={f.path}
+                fim={<Selo letra={seloDe(kindOf(f.code))} />}
+              />
+            ))}
+          </Lista>
+        </Cartao>
       )}
 
       <div className="gp-commit">
-        <textarea
-          rows={2}
+        <Campo
+          multilinha
+          rotulo="Mensagem do commit"
+          rotuloOculto
           placeholder="Mensagem do commit"
-          aria-label="Mensagem do commit"
           value={mensagem}
           onChange={(e) => setMensagem(e.target.value)}
         />
-        <button type="button" disabled>
+        <Botao bloco desativado dica="Commit e envio ainda não estão ligados neste painel.">
           {commitRotulo}
-        </button>
-        <p className="muted small">Commit e envio ainda não estão ligados neste painel.</p>
+        </Botao>
+        <p className="ui-nota">Commit ainda não ligado aqui.</p>
       </div>
-      <p className="gp-rodape">dados reais · {pasta}</p>
     </>
   );
 }
@@ -287,55 +289,54 @@ function setaDe(n: number | null) {
   return n === null ? "—" : String(n);
 }
 
-function BranchesView({ lista, pasta }: { lista: BranchInfo[]; pasta: string }) {
+function BranchesView({ lista }: { lista: BranchInfo[] }) {
   const locais = lista.filter((b) => !b.remote);
   const remotas = lista.filter((b) => b.remote);
   const origem = remotas[0]?.name.split("/")[0] ?? "origin";
   const [remotasAbertas, setRemotasAbertas] = useState(true);
 
   const linha = (b: BranchInfo, nome: string) => (
-    <li key={b.name} className={`gp-branch${b.current ? " atual" : ""}`}>
-      <span className="gp-bolinha" style={{ background: corDaBranch(b.name) }} aria-hidden="true" />
-      <span className="gp-branch-nome" title={b.name}>
-        {nome}
-      </span>
-      {b.current && <span className="gp-pilula">atual</span>}
-      <span className="gp-setas" title="Commits à frente da main">
-        ↑ {setaDe(b.ahead)}
-      </span>
-      <span className="gp-setas" title="Commits atrás da main">
-        ↓ {setaDe(b.behind)}
-      </span>
-    </li>
+    <ItemLista
+      key={b.name}
+      titulo={nome}
+      sub={`${b.current ? "atual · " : ""}↑ ${setaDe(b.ahead)} · ↓ ${setaDe(b.behind)}`}
+      textoCompleto={`${b.name}\n${setaDe(b.ahead)} à frente e ${setaDe(b.behind)} atrás da main`}
+      inicio={<span className="gp-bolinha" style={{ background: corDaBranch(b.name) }} aria-hidden="true" />}
+      selecionado={b.current}
+    />
   );
 
   return (
     <>
-      <div className="gp-titulo">Branches</div>
-      <div className="gp-subtitulo">Locais · {locais.length}</div>
-      <section className="gp-card gp-branches">
-        <ul>{locais.map((b) => linha(b, b.name))}</ul>
-      </section>
+      <h3 className="gp-titulo">Locais · {locais.length}</h3>
+      <Cartao className="gp-lista">
+        <Lista>{locais.map((b) => linha(b, b.name))}</Lista>
+      </Cartao>
 
       {remotas.length > 0 && (
         <>
-          <button type="button" className="gp-cabecalho" aria-expanded={remotasAbertas} onClick={() => setRemotasAbertas((v) => !v)}>
-            <span>{remotasAbertas ? "▾" : "▸"}</span>
-            Remotas · {origem}
-            <b>{remotas.length}</b>
-          </button>
+          <Botao
+            variante="fantasma"
+            tamanho="p"
+            bloco
+            className="gp-cabecalho"
+            aria-expanded={remotasAbertas}
+            onClick={() => setRemotasAbertas((v) => !v)}
+          >
+            <span aria-hidden="true">{remotasAbertas ? "▾" : "▸"}</span>
+            <span className="ui-corte">
+              Remotas · {origem} · {remotas.length}
+            </span>
+          </Botao>
           {remotasAbertas && (
-            <section className="gp-card gp-branches">
-              <ul>{remotas.map((b) => linha(b, b.name.slice(origem.length + 1)))}</ul>
-            </section>
+            <Cartao className="gp-lista">
+              <Lista>{remotas.map((b) => linha(b, b.name.slice(origem.length + 1)))}</Lista>
+            </Cartao>
           )}
         </>
       )}
 
-      <p className="gp-legenda-texto">
-        Setas: ↑ à frente da main, ↓ atrás. Bolinha: cor do grafo (ver Histórico). Remotas: clique no cabeçalho para recolher.
-      </p>
-      <p className="gp-rodape">dados reais · {pasta}</p>
+      <p className="ui-nota">↑ à frente da main, ↓ atrás. A bolinha é a cor da branch no Histórico.</p>
     </>
   );
 }
@@ -344,7 +345,7 @@ const LINHA_H = 44;
 const LANE_W = 14;
 const MARGEM = 10;
 
-function HistoryView({ texto, pasta }: { texto: string; pasta: string }) {
+function HistoryView({ texto }: { texto: string }) {
   const commits = useMemo(() => parseGraph(texto).slice(0, 40), [texto]);
   const layout = useMemo(() => buildLayout(commits), [commits]);
   const agora = Date.now();
@@ -355,8 +356,7 @@ function HistoryView({ texto, pasta }: { texto: string; pasta: string }) {
 
   return (
     <>
-      <div className="gp-titulo">Histórico</div>
-      <section className="gp-card gp-historico">
+      <Cartao className="gp-historico">
         <div className="gp-historico-corpo">
           <svg width={largura} height={altura} className="gp-grafo" aria-hidden="true">
             {layout.edges.map((e, i) => {
@@ -389,46 +389,47 @@ function HistoryView({ texto, pasta }: { texto: string; pasta: string }) {
           <ol className="gp-commits">
             {layout.rows.map((r) => (
               <li key={r.commit.hash} style={{ height: LINHA_H }}>
-                <span className="gp-msg" title={r.commit.subject}>
-                  {r.commit.subject}
-                </span>
-                <span className="gp-meta">
-                  {r.commit.short} · {r.commit.author} · {tempoRelativo(r.commit.date, agora)}
-                </span>
+                <TextoCortavel texto={r.commit.subject} className="gp-msg" />
+                <TextoCortavel
+                  texto={`${r.commit.short} · ${r.commit.author} · ${tempoRelativo(r.commit.date, agora)}`}
+                  className="gp-meta"
+                />
               </li>
             ))}
           </ol>
         </div>
-      </section>
+      </Cartao>
 
-      <div className="gp-titulo">Cores por branch</div>
-      <section className="gp-card gp-legenda">
-        <ul>
+      <h3 className="gp-titulo">Cores por branch</h3>
+      <Cartao className="gp-lista">
+        <Lista>
           {layout.legend.map((l) => (
-            <li key={l.name} className={l.name === MAIN ? "principal" : ""}>
-              <span className="gp-bolinha" style={{ background: l.color }} aria-hidden="true" />
-              <span className="gp-mono">{l.name}</span>
-            </li>
+            <ItemLista
+              key={l.name}
+              titulo={l.name}
+              inicio={<span className="gp-bolinha" style={{ background: l.color }} aria-hidden="true" />}
+            />
           ))}
-        </ul>
-      </section>
-      <p className="gp-rodape">dados reais · {commits.length} commits, mais recentes primeiro · {pasta}</p>
+        </Lista>
+      </Cartao>
+      <p className="ui-nota">
+        {commits.length} commits, mais recentes primeiro.
+      </p>
     </>
   );
 }
 
-function DiffView({ lista, pasta }: { lista: BranchDiffFile[]; pasta: string }) {
+function DiffView({ lista }: { lista: BranchDiffFile[] }) {
   const adicionadas = lista.reduce((s, f) => s + f.added, 0);
   const removidas = lista.reduce((s, f) => s + f.removed, 0);
   const escala = Math.max(10, ...lista.map((f) => f.added + f.removed));
 
   return (
     <>
-      <div className="gp-titulo">Diff</div>
-      <section className="gp-card gp-totais">
+      <Cartao className="gp-totais">
         <div className="gp-cabeca">
           <span>Total de linhas</span>
-          <span>{lista.length} arquivos</span>
+          <span>{lista.length === 1 ? "1 arquivo" : `${lista.length} arquivos`}</span>
         </div>
         <div className="gp-numeros">
           <strong className="sinal-ok">+{adicionadas}</strong>
@@ -442,23 +443,24 @@ function DiffView({ lista, pasta }: { lista: BranchDiffFile[]; pasta: string }) 
           ]}
           escala={adicionadas + removidas}
         />
-        <p className="gp-legenda-texto">verde: adicionadas · vermelho: removidas</p>
-      </section>
+        <p className="ui-nota">Verde entra, vermelho sai.</p>
+      </Cartao>
 
-      <div className="gp-titulo gp-titulo-linha">
-        <span>Arquivos</span>
-        <span>contra a main</span>
-      </div>
+      <h3 className="gp-titulo">Arquivos contra a main</h3>
       {lista.length === 0 ? (
-        <p className="gp-aviso">Nenhuma branch tem mudança contra a main.</p>
+        <Aviso texto="Nenhuma branch tem mudança contra a main." />
       ) : (
-        <section className="gp-card gp-lista">
-          <ul>
+        <Cartao className="gp-lista">
+          <ul className="gp-diffs">
             {lista.map((f) => (
               <li key={f.branch + f.path} className="gp-diff-item">
-                <div className="gp-linha-texto">
-                  <span className="gp-nome-arq">{nomeDoArquivo(f.path)}</span>
-                  <span className="gp-pasta">{f.branch}</span>
+                <div className="gp-diff-texto">
+                  <Dica texto={`${f.path}\n${f.branch}`} soCortado focavel bloco>
+                    <span className="gp-linha-texto">
+                      <span className="gp-nome-arq ui-corte">{nomeDoArquivo(f.path)}</span>
+                      <span className="gp-pasta ui-corte">{f.branch}</span>
+                    </span>
+                  </Dica>
                 </div>
                 <span className="gp-contagem">
                   <b className="sinal-ok">+{f.added}</b> <b className="sinal-erro">−{f.removed}</b>
@@ -473,10 +475,9 @@ function DiffView({ lista, pasta }: { lista: BranchDiffFile[]; pasta: string }) 
               </li>
             ))}
           </ul>
-        </section>
+        </Cartao>
       )}
-      <p className="gp-legenda-texto">Escala: barra cheia = {escala} linhas. Arquivos sem mudança não aparecem.</p>
-      <p className="gp-rodape">dados reais · diffs de cada branch contra a main · {pasta}</p>
+      <p className="ui-nota">Barra cheia = {escala} linhas. Arquivos sem mudança não aparecem.</p>
     </>
   );
 }

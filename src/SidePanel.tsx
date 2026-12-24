@@ -4,11 +4,16 @@ import { UsageCard } from "./UsagePanel";
 import { DesignIcon } from "./DesignIcon";
 import { PainelIcon } from "./PainelIcone";
 import { GitPainel } from "./GitPainel";
-import "./GitPainel.css";
+import { Botao, BotaoIcone, Campo, Dica, MenuSegmentado, type ItemMenu } from "./ui";
 
 type ActiveFile = { path: string; name: string; content: string };
 
 export type PanelTab = "git" | "claude";
+
+const ABAS: ItemMenu<PanelTab>[] = [
+  { id: "git", rotulo: "Git", icone: <DesignIcon name="git-branches" /> },
+  { id: "claude", rotulo: "Claude", icone: <ClaudeIcon size={16} /> },
+];
 
 type Props = {
   root: string | null;
@@ -36,18 +41,16 @@ export function SidePanel({
   onRecolher,
   onAbrirAba,
 }: Props) {
-  // Botão de recolher/abrir no topo: mesmo ícone e mesma regra de dica da barra de arquivos.
+  // Botão de recolher/abrir no topo: mesmo ícone da barra de arquivos.
   const textoBotao = recolhido ? "Abrir painel Git e Claude" : "Minimizar painel Git e Claude";
   const botaoRecolher = (
-    <button
-      className="icon-btn panel-toggle"
+    <BotaoIcone
+      className="panel-toggle"
+      rotulo={textoBotao}
+      icone={<PainelIcon />}
       onClick={onRecolher}
-      aria-label={textoBotao}
       aria-expanded={!recolhido}
-      {...(recolhido ? { "data-tip": textoBotao } : { title: textoBotao })}
-    >
-      <PainelIcon />
-    </button>
+    />
   );
 
   if (recolhido) {
@@ -55,22 +58,16 @@ export function SidePanel({
       <aside className="panel collapsed">
         <div className="panel-top">{botaoRecolher}</div>
         <div className="panel-rail">
-          <button
-            className={`icon-btn panel-rail-btn${tab === "git" ? " active" : ""}`}
-            onClick={() => onAbrirAba("git")}
-            aria-label="Git"
-            data-tip="Git"
-          >
-            <DesignIcon name="git-branches" size={18} />
-          </button>
-          <button
-            className={`icon-btn panel-rail-btn${tab === "claude" ? " active" : ""}`}
-            onClick={() => onAbrirAba("claude")}
-            aria-label="Claude"
-            data-tip="Claude"
-          >
-            <ClaudeIcon />
-          </button>
+          {ABAS.map((aba) => (
+            <BotaoIcone
+              key={aba.id}
+              className="panel-rail-btn"
+              rotulo={aba.rotulo}
+              icone={aba.icone}
+              ativo={tab === aba.id}
+              onClick={() => onAbrirAba(aba.id)}
+            />
+          ))}
         </div>
       </aside>
     );
@@ -79,23 +76,11 @@ export function SidePanel({
   return (
     <aside className="panel">
       <div className="panel-top">
-        <nav className="seg panel-tabs" role="tablist">
-          {(["git", "claude"] as PanelTab[]).map((t) => (
-            <button
-              key={t}
-              role="tab"
-              aria-selected={tab === t}
-              className={tab === t ? "active" : ""}
-              onClick={() => onTab(t)}
-            >
-              {t === "git" ? "Git" : "Claude"}
-            </button>
-          ))}
-        </nav>
+        <MenuSegmentado rotulo="Painel" itens={ABAS} valor={tab} onMudar={onTab} esticar />
         {botaoRecolher}
       </div>
-      <div className="panel-body">
-        {!root && <p className="muted">Abra uma pasta para usar este painel.</p>}
+      <div className="panel-body" role="tabpanel" aria-label={tab === "git" ? "Git" : "Claude"}>
+        {!root && <p className="ui-nota">Abra uma pasta para usar este painel.</p>}
         {root && tab === "git" && <GitPainel root={root} version={version} onStatus={onStatus} />}
         {root && tab === "claude" && (
           <ClaudeView root={root} activeFile={activeFile} onStatus={onStatus} />
@@ -106,11 +91,11 @@ export function SidePanel({
 }
 
 /** Marca do Claude para a faixa recolhida: estrela de quatro pontas no traço do conjunto. */
-function ClaudeIcon() {
+function ClaudeIcon({ size }: { size: number }) {
   return (
     <svg
-      width={18}
-      height={18}
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -167,19 +152,29 @@ function ClaudeView({
     }
   };
 
-  return (
-    <div className="stack">
-      <UsageCard />
-      <p className="muted small">{CLAUDE_HINT}</p>
+  const temTexto = prompt.trim().length > 0;
+  const arquivo = activeFile?.name;
 
-      <div className="checks">
+  return (
+    <div className="claude-vista">
+      <UsageCard />
+      <p className="ui-nota">{CLAUDE_HINT}</p>
+
+      <div className="claude-opcoes">
         <label>
           <input
             type="checkbox"
             checked={includeFile}
             onChange={(e) => setIncludeFile(e.target.checked)}
           />
-          Incluir arquivo aberto{activeFile ? `: ${activeFile.name}` : ""}
+          <span className="claude-opcao-texto">
+            Incluir arquivo aberto
+            {arquivo && (
+              <Dica texto={arquivo} soCortado focavel bloco>
+                <span className="ui-corte ui-nota">{arquivo}</span>
+              </Dica>
+            )}
+          </span>
         </label>
         <label>
           <input
@@ -187,24 +182,31 @@ function ClaudeView({
             checked={includeDiff}
             onChange={(e) => setIncludeDiff(e.target.checked)}
           />
-          Incluir diff do Git
+          <span className="claude-opcao-texto">Incluir diff do Git</span>
         </label>
       </div>
 
-      <textarea
+      <Campo
+        multilinha
         rows={4}
-        placeholder="Escreva a pergunta para o Claude Code… (Cmd+Enter copia)"
+        rotulo="Pergunta para o Claude Code"
+        rotuloOculto
+        placeholder="Pergunta… (Cmd+Enter copia)"
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
         onKeyDown={(e) => {
           if ((e.metaKey || e.ctrlKey) && e.key === "Enter") copyForTerminal();
         }}
       />
-      <div className="row-buttons">
-        <button onClick={copyForTerminal} disabled={busy || !prompt.trim()}>
-          Copiar para o terminal
-        </button>
-      </div>
+      <Botao
+        variante="primario"
+        bloco
+        onClick={copyForTerminal}
+        desativado={busy || !temTexto}
+        dica={temTexto ? "Copia o texto para você colar no terminal" : "Escreva a pergunta primeiro"}
+      >
+        Copiar para o terminal
+      </Botao>
     </div>
   );
 }
