@@ -48,7 +48,8 @@
   --neo-foco-largura: 2px;
   --neo-foco-folga: 4px;
 
-  /* ACENTO: monocromático branco-prata, sem âmbar em componentes novos.
-     TROCAR pela tabela do Designer Icarus 2 quando ela sair. */
-  --accent: #e6e7eb;
+  /* ACENTO: branco-prata (tabela rodada 6, mudancas.md). Sem âmbar nem areia. */
+  --accent: #e8e9ee;
+  /* Texto sobre o acento (botão primário). */
+  --on-accent: #17181e;
 }
