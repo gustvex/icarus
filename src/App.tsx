@@ -22,6 +22,7 @@ import { Icon } from "./Icons";
 import { SHORTCUTS, isShortcut, tooltip, type CommandId } from "./commands";
 import { CommandPalette } from "./CommandPalette";
 import "./App.css";
+import "./Arquivos.css";
 
 type OpenFile = { path: string; name: string; content: string; saved: string };
 type View = "editor" | "terminals" | "graph";
@@ -45,6 +46,10 @@ const COL_LEFT_MIN = 200;
 const COL_RIGHT_MIN = 260;
 const CENTER_MIN = 320;
 const DIVIDER_PX = 6;
+
+// Barra de arquivos recolhível (design v3, tela 12): recolhida fica com 48 px, só com ícones.
+const SIDEBAR_RAIL_PX = 48;
+const SIDEBAR_KEY = "minicode.sidebarCollapsed";
 
 const readWidth = (key: string, fallback: number, min: number): number => {
   const n = parseInt(localStorage.getItem(key) ?? "", 10);
@@ -73,6 +78,29 @@ function folderNameOf(path: string): string {
   return path.split("/").filter(Boolean).pop() ?? path;
 }
 
+/** Dica de um botão: balão próprio na barra recolhida; título nativo nos outros casos. */
+const dicaDe = (compacta: boolean, texto: string) => (compacta ? { "data-tip": texto } : { title: texto });
+
+/** Ícone de recolher/abrir a barra de arquivos: quadro com uma divisória à esquerda (mesmo traço do conjunto). */
+function SidebarIcon() {
+  return (
+    <svg
+      width={16}
+      height={16}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x={3} y={4} width={18} height={16} rx={3} />
+      <path d="M9 4v16" />
+    </svg>
+  );
+}
+
 export default function App() {
   const [root, setRoot] = useState<string | null>(null);
   const [files, setFiles] = useState<OpenFile[]>([]);
@@ -94,8 +122,10 @@ export default function App() {
   const [panelTab, setPanelTab] = useState<PanelTab>("git");
   const settingsRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
-  const [colLeft, setColLeft] = useState(() => readWidth(COL_LEFT_KEY, 240, COL_LEFT_MIN));
+  const [colLeft, setColLeft] = useState(() => readWidth(COL_LEFT_KEY, 280, COL_LEFT_MIN));
   const [colRight, setColRight] = useState(() => readWidth(COL_RIGHT_KEY, 340, COL_RIGHT_MIN));
+  // Barra de arquivos recolhida ou aberta; a última escolha fica salva.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
 
   // Refs para usar o valor mais recente dentro de atalhos e eventos.
   const filesRef = useRef(files);
@@ -368,6 +398,13 @@ export default function App() {
     window.addEventListener("pointerup", up);
   };
 
+  // Recolhe ou abre a barra de arquivos e guarda a escolha.
+  const toggleSidebar = () => {
+    const next = !sidebarCollapsed;
+    setSidebarCollapsed(next);
+    localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0");
+  };
+
   // Executa um comando da lista (também usado pelo painel de comandos).
   const runCommand = (id: CommandId) => {
     setPalette(false);
@@ -470,13 +507,13 @@ export default function App() {
   }, []);
 
   // Ajustes na base da barra lateral; na aba Grafo, que oculta a barra, na base da própria aba.
-  const renderSettingsFoot = (extra: string) => (
-    <div className={`sidebar-foot ${extra}`.trim()}>
+  const renderSettingsFoot = (extra: string, compacta = false) => (
+    <div className={`sidebar-foot ${extra}${compacta ? " compact" : ""}`.trim()}>
       <button
         className="icon-btn"
         onClick={() => setPalette(true)}
         aria-label="Lista de comandos"
-        title={tooltip("Lista de comandos", SHORTCUTS.palette)}
+        {...dicaDe(compacta, tooltip("Lista de comandos", SHORTCUTS.palette))}
       >
         <Icon name="command" />
       </button>
@@ -485,7 +522,7 @@ export default function App() {
         onClick={requestTerminal}
         disabled={!root}
         aria-label="Novo terminal"
-        title={tooltip("Novo terminal", SHORTCUTS.newTerminal)}
+        {...dicaDe(compacta, tooltip("Novo terminal", SHORTCUTS.newTerminal))}
       >
         <Icon name="plus" />
       </button>
@@ -495,7 +532,7 @@ export default function App() {
           onClick={() => setSettingsOpen((v) => !v)}
           aria-label="Ajustes"
           aria-expanded={settingsOpen}
-          title={tooltip("Ajustes")}
+          {...dicaDe(compacta, tooltip("Ajustes"))}
         >
           <Icon name="gear" />
         </button>
@@ -535,6 +572,10 @@ export default function App() {
     </div>
   );
 
+  // Largura da coluna esquerda: 48 px recolhida (sem divisória arrastável), senão a largura escolhida.
+  const leftPx = sidebarCollapsed ? SIDEBAR_RAIL_PX : colLeft;
+  const splitLeftPx = sidebarCollapsed ? 0 : DIVIDER_PX;
+
   return (
     <div className="app">
       <header className="topbar glass">
@@ -567,28 +608,41 @@ export default function App() {
           gridTemplateColumns:
             view === "graph"
               ? "minmax(0, 1fr)"
-              : `${colLeft}px ${DIVIDER_PX}px minmax(${CENTER_MIN}px, 1fr) ${DIVIDER_PX}px ${colRight}px`,
+              : `${leftPx}px ${splitLeftPx}px minmax(${CENTER_MIN}px, 1fr) ${DIVIDER_PX}px ${colRight}px`,
         }}
       >
-        <aside className="sidebar glass">
-          <div className="files-pane">
-            <div className="pane-title">Arquivos</div>
-            {root ? (
-              <FileTree
-                root={root}
-                version={treeVersion}
-                activePath={activePath}
-                onOpenFile={openFile}
-              />
-            ) : (
-              <p className="muted">Abra uma pasta para ver os arquivos.</p>
-            )}
+        <aside className={`sidebar glass${sidebarCollapsed ? " collapsed" : ""}`}>
+          <div className="sidebar-top">
+            {!sidebarCollapsed && <div className="pane-title">Arquivos</div>}
+            <button
+              className="icon-btn sidebar-toggle"
+              onClick={toggleSidebar}
+              aria-label={sidebarCollapsed ? "Abrir barra de arquivos" : "Minimizar barra de arquivos"}
+              aria-expanded={!sidebarCollapsed}
+              {...dicaDe(sidebarCollapsed, sidebarCollapsed ? "Abrir barra de arquivos" : "Minimizar barra de arquivos")}
+            >
+              <SidebarIcon />
+            </button>
           </div>
-          {view !== "graph" && renderSettingsFoot("")}
+          {!sidebarCollapsed && (
+            <div className="files-pane">
+              {root ? (
+                <FileTree
+                  root={root}
+                  version={treeVersion}
+                  activePath={activePath}
+                  onOpenFile={openFile}
+                />
+              ) : (
+                <p className="muted">Abra uma pasta para ver os arquivos.</p>
+              )}
+            </div>
+          )}
+          {view !== "graph" && renderSettingsFoot("", sidebarCollapsed)}
         </aside>
 
         <div
-          className="col-split"
+          className={`col-split${sidebarCollapsed ? " col-split-off" : ""}`}
           role="separator"
           aria-orientation="vertical"
           aria-label="Redimensionar coluna da esquerda"
