@@ -80,7 +80,7 @@ const GRAFITE: Theme = {
     termBg: "#17181e", termFg: "#cfcfcf",
     ansi0: "#2a2c33", ansi1: "#d09292", ansi2: "#8fb39a", ansi3: "#c9ccd4",
     ansi4: "#8fa9c6", ansi5: "#b9b2d8", ansi6: "#9fc4c0", ansi7: "#cfcfcf",
-    ansi8: "#868991", ansi9: "#e3b0b0", ansi10: "#b3cdbb", ansi11: "#c9ccd4",
+    ansi8: "#868991", ansi9: "#e3b0b0", ansi10: "#b3cdbb", ansi11: "#cfcfcf",
     ansi12: "#b3c7dc", ansi13: "#cdc7e6", ansi14: "#bcdad6", ansi15: "#f8f7f7",
     lane0: "#a3b8cc", lane1: "#b7a6c9", lane2: "#9fbfae", lane3: "#8ec5c9", lane4: "#c49a9a", lane5: "#9ab3b8",
   },
