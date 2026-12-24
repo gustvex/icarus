@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { COMMAND_GROUPS, type Command, type CommandGroup, type CommandId } from "./commands";
+import { COMMAND_GROUPS, rotuloAtalho, type Command, type CommandGroup, type CommandId } from "./commands";
 import { Botao, Campo, Modal } from "./ui";
 
 // Tira acento e caixa para a busca: "saudacao" acha "Saudação".
@@ -14,11 +14,6 @@ export function filtrarComandos(groups: CommandGroup[], busca: string): CommandG
   return groups
     .map((g) => ({ group: g.group, items: g.items.filter((c) => semAcento(c.label).includes(q)) }))
     .filter((g) => g.items.length > 0);
-}
-
-/** Mostra o atalho com os símbolos do Mac: Cmd+Shift+P vira ⌘⇧P. */
-function rotuloAtalho(s: string): string {
-  return s.replace("Cmd+Shift+", "⌘⇧").replace("Cmd+", "⌘");
 }
 
 /** Lista de comandos (Cmd+Shift+P): busca no topo, grupos, teclado. Tela 08 do design v1. */

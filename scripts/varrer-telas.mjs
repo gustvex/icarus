@@ -1,5 +1,6 @@
-// Abre cada tela do Icarus com backend simulado (dados de exemplo, bem longos), captura em 1440x900 e
-// 900x560 e lista os elementos com scrollWidth > clientWidth ou scrollHeight > clientHeight.
+// Abre cada tela do Icarus com backend simulado (dados de exemplo, bem longos), captura em 1440x900,
+// 1100x700 e 900x560 e lista os elementos com scrollWidth > clientWidth ou scrollHeight > clientHeight,
+// o que sai da janela e as medidas de alinhamento (topo das colunas, "Abrir pasta", controles do Grafo).
 //
 // Uso:  npm run build && node scripts/varrer-telas.mjs [pasta-das-capturas]
 // Precisa do Google Chrome já instalado; não instala nada.
@@ -16,6 +17,7 @@ const PORTA_CDP = 9333;
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const TAMANHOS = [
   [1440, 900],
+  [1100, 700],
   [900, 560],
 ];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -92,12 +94,19 @@ function instalarSimulacao() {
     read_file: 'const http = require("http");\n\nconst porta = process.env.PORT || 3000;\nhttp.createServer((req, res) => res.end("ok")).listen(porta);\n',
   };
   localStorage.clear();
+  // Cenários pela URL: ?cenario=sem-git (pasta sem repositório) e ?cenario=vazio (boas-vindas).
+  const cenario = new URLSearchParams(location.search).get("cenario");
+  if (cenario === "vazio") respostas.startup_folder = null;
+  const semGit = (cmd) => cenario === "sem-git" && /^(git_|github_)/.test(cmd);
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
   window.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
     transformCallback: () => 1,
     unregisterCallback: () => {},
-    invoke: async (cmd) => (cmd in respostas ? respostas[cmd] : cmd.startsWith("plugin:event") ? 1 : null),
+    invoke: async (cmd) => {
+      if (semGit(cmd)) throw "fatal: not a git repository (or any of the parent directories): .git";
+      return cmd in respostas ? respostas[cmd] : cmd.startsWith("plugin:event") ? 1 : null;
+    },
   };
 }
 
@@ -141,6 +150,38 @@ function varrer() {
       const topos = new Set([...faixa.getClientRects()].map((r) => Math.round(r.top)));
       if (topos.size > 1) anotar("QUEBRA DE LINHA", e);
     }
+  }
+  // Nada pode sair pela direita da janela (fora de áreas com rolagem própria).
+  for (const e of document.querySelectorAll(".app *")) {
+    const r = e.getBoundingClientRect();
+    if (!r.width || r.right <= innerWidth + 1 || e.closest(".cm-editor, .xterm, svg, .ui-so-leitor")) continue;
+    let p = e.parentElement;
+    while (p && !/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) p = p.parentElement;
+    if (!p || p.getBoundingClientRect().right > innerWidth + 1) anotar("FORA DA JANELA", e);
+  }
+  // Medidas de alinhamento, em px.
+  const caixa = (sel, texto) => {
+    const e = [...document.querySelectorAll(sel)].find((x) => x.getClientRects().length && (!texto || x.textContent.trim() === texto));
+    if (!e) return null;
+    const r = e.getBoundingClientRect();
+    return `x${Math.round(r.left)} cy${Math.round(r.top + r.height / 2)} ${Math.round(r.width)}x${Math.round(r.height)}`;
+  };
+  const medidas = {
+    colunas: document.querySelector(".workspace:not(.hidden)")?.style.gridTemplateColumns,
+    topoEsquerda: caixa(".sidebar-top button"),
+    topoCentro: caixa(".view-switch [role=tablist], .view-switch > *"),
+    topoDireita: caixa(".panel-top > *"),
+    seletorGrafo: caixa(".graph-head [role=tablist]"),
+    telaCheia: caixa(".graph-head button", "Tela cheia"),
+  };
+  for (const [chave, v] of Object.entries(medidas)) if (v) achados.push(`medida  ${chave}  ${v}`);
+  const botao = [...document.querySelectorAll(".topbar button")].find((b) => b.textContent.trim() === "Abrir pasta");
+  if (botao) {
+    const faixa = document.createRange();
+    faixa.selectNodeContents(botao);
+    const t = faixa.getBoundingClientRect();
+    const b = botao.getBoundingClientRect();
+    achados.push(`medida  abrirPasta  folgas e${(t.left - b.left).toFixed(1)} d${(b.right - t.right).toFixed(1)} c${(t.top - b.top).toFixed(1)} b${(b.bottom - t.bottom).toFixed(1)}`);
   }
   return achados;
 }
@@ -214,6 +255,17 @@ try {
     await sleep(350);
   };
   const aba = (texto) => clicar("[role=tab]", texto);
+  // Arrasta uma divisória (0 = esquerda, 1 = direita) até a posição x, com o ponteiro de verdade.
+  const arrastar = async (qual, x) => {
+    const p = await rodar(`(() => { const r = document.querySelectorAll(".col-split")[${qual}].getBoundingClientRect(); return [r.left + r.width / 2, r.top + 200]; })()`);
+    const mouse = (type, px, buttons) => enviar("Input.dispatchMouseEvent", { type, x: px, y: p[1], button: "left", buttons, clickCount: 1 });
+    await mouse("mousePressed", p[0], 1);
+    await mouse("mouseMoved", (p[0] + x) / 2, 1);
+    await mouse("mouseMoved", x, 1);
+    await mouse("mouseReleased", x, 0);
+    await sleep(350);
+  };
+  let janela = 0;
 
   const telas = [
     ["editor", async () => {
@@ -234,6 +286,16 @@ try {
     ["ajustes", async () => clicar("button", "^Ajustes$")],
     ["temas", async () => { await clicar("button", "^Ajustes$"); await clicar("button", "^Temas"); }],
     ["comandos", async () => clicar("button", "^Lista de comandos$")],
+    ["comando-git-painel-recolhido", async () => {
+      await clicar("button", "^Minimizar (o )?painel");
+      await clicar("button", "^Lista de comandos$");
+      await clicar("[role=option], .ui-item", "^Abrir painel Git");
+    }],
+    ["coluna-esquerda-maxima", async () => { await aba("^Grafo"); await arrastar(0, janela - 5); }],
+    ["coluna-direita-maxima", async () => { await aba("^Grafo"); await arrastar(1, 5); }],
+    ["grafo-sem-git", async () => aba("^Grafo"), "sem-git"],
+    ["worktrees-sem-git", async () => { await aba("^Grafo"); await aba("^Worktrees"); }, "sem-git"],
+    ["boas-vindas", async () => {}, "vazio"],
     ["barras-recolhidas", async () => {
       await aba("^Grafo");
       await clicar("button", "^Minimizar barra de arquivos$");
@@ -245,9 +307,10 @@ try {
   const relatorio = [];
   for (const [largura, altura] of TAMANHOS) {
     await enviar("Emulation.setDeviceMetricsOverride", { width: largura, height: altura, deviceScaleFactor: 1, mobile: false });
-    for (const [nome, abrir] of telas) {
+    janela = largura;
+    for (const [nome, abrir, cenario] of telas) {
       erros.length = 0;
-      await enviar("Page.navigate", { url: `http://localhost:${PORTA_APP}/` });
+      await enviar("Page.navigate", { url: `http://localhost:${PORTA_APP}/${cenario ? `?cenario=${cenario}` : ""}` });
       await sleep(900);
       await abrir();
       await sleep(500);

@@ -41,9 +41,8 @@ const COL_LEFT_KEY = "minicode.colLeft";
 const COL_RIGHT_KEY = "minicode.colRight";
 const COL_LEFT_MIN = 200;
 const COL_RIGHT_MIN = 260;
-const CENTER_MIN = 320;
-/** Abaixo disto o centro fica apertado: as barras encolhem (até os mínimos) para dar espaço. */
-const CENTER_CONFORTO = 440;
+/** O centro nunca fica menor que isto: as barras encolhem (até os mínimos) para dar espaço. */
+const CENTER_MIN = 420;
 const DIVIDER_PX = 6;
 
 // Barras laterais recolhíveis (design v3, telas 12 e 12b): recolhida fica com 48 px, só com ícones.
@@ -79,8 +78,9 @@ function folderNameOf(path: string): string {
 }
 
 /**
- * Larguras usadas na tela. Em janela estreita as barras abertas encolhem até os mínimos, na proporção
- * da folga de cada uma; as larguras salvas não mudam.
+ * Larguras usadas na tela. Em janela estreita as barras abertas encolhem até os mínimos; as larguras
+ * salvas não mudam. A barra que a pessoa acabou de arrastar fica por último, para seguir o ponteiro;
+ * sem arraste, as duas cedem na proporção da folga de cada uma.
  */
 function encolherColunas(
   total: number,
@@ -89,12 +89,19 @@ function encolherColunas(
   folgaE: number,
   folgaD: number,
   divisorias: number,
+  arrastada: "left" | "right" | null,
 ): [number, number] {
-  const excesso = esquerda + direita + divisorias + CENTER_CONFORTO - total;
+  const excesso = esquerda + direita + divisorias + CENTER_MIN - total;
   const folga = folgaE + folgaD;
-  if (excesso <= 0 || folga === 0) return [esquerda, direita];
+  if (excesso <= 0 || folga <= 0) return [esquerda, direita];
   const corte = Math.min(excesso, folga);
-  return [esquerda - Math.round((corte * folgaE) / folga), direita - Math.round((corte * folgaD) / folga)];
+  const corteE =
+    arrastada === "left"
+      ? Math.max(0, corte - folgaD)
+      : arrastada === "right"
+        ? Math.min(corte, folgaE)
+        : Math.round((corte * folgaE) / folga);
+  return [esquerda - corteE, direita - (corte - corteE)];
 }
 
 export default function App() {
@@ -126,6 +133,7 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
   const [panelCollapsed, setPanelCollapsed] = useState(() => localStorage.getItem(PANEL_KEY) === "1");
   const [larguraJanela, setLarguraJanela] = useState(() => window.innerWidth);
+  const [arrastada, setArrastada] = useState<"left" | "right" | null>(null);
   useEffect(() => {
     const medir = () => setLarguraJanela(window.innerWidth);
     window.addEventListener("resize", medir);
@@ -370,6 +378,7 @@ export default function App() {
     const min = side === "left" ? COL_LEFT_MIN : COL_RIGHT_MIN;
     const maxWidth = ws.width - other - CENTER_MIN - DIVIDER_PX * 2;
     let width = side === "left" ? leftPx : rightPx;
+    setArrastada(side);
     const move = (ev: PointerEvent) => {
       const raw = side === "left" ? ev.clientX - ws.left : ws.right - ev.clientX;
       width = Math.round(Math.min(Math.max(raw, min), Math.max(maxWidth, min)));
@@ -432,10 +441,10 @@ export default function App() {
         setView("graph");
         break;
       case "panelGit":
-        setPanelTab("git");
+        abrirAbaDoPainel("git");
         break;
       case "panelClaude":
-        setPanelTab("claude");
+        abrirAbaDoPainel("claude");
         break;
       case "focusPrs":
         // Os PRs ficam na aba Grafo, à direita do gráfico.
@@ -530,6 +539,7 @@ export default function App() {
     sidebarCollapsed ? 0 : colLeft - COL_LEFT_MIN,
     panelCollapsed ? 0 : colRight - COL_RIGHT_MIN,
     splitLeftPx + splitRightPx,
+    arrastada,
   );
 
   // O seletor de visões fica no centro da janela; se as barras deixam pouco espaço ali, no centro da coluna.

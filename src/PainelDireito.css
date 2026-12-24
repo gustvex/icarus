@@ -13,8 +13,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: var(--bar-h);
-  padding: 0 8px 0 12px;
+  height: var(--alt-cabecalho);
+  padding: 0 8px;
 }
 
 /* Recolhido: a faixa tem 48 px, o botão fica centralizado no topo e os ícones seguem abaixo. */

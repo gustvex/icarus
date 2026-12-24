@@ -134,12 +134,27 @@
   display: flex;
   flex: none;
   align-items: center;
+  max-width: min(260px, 100%);
   height: 32px;
   border-radius: var(--neo-r-pilula);
 }
 
 .aba-ativa {
   box-shadow: var(--neo-afundado);
+}
+
+.aba > .ui-dica-ancora {
+  flex: 0 1 auto;
+}
+
+.aba .ui-botao.aba-nome {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.aba-suja,
+.aba .aba-fechar {
+  flex: none;
 }
 
 .aba .ui-botao {
@@ -254,11 +269,9 @@
 
 .theme-list,
 .theme-detail {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow: auto;
-  padding: 4px;
+  gap: 10px;
+  padding-bottom: 32px;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
 }
 
 .theme-list {
@@ -317,8 +330,8 @@
 
 .contrast-warn ul {
   display: grid;
-  gap: 6px;
-  margin: 6px 0 0;
+  gap: 12px;
+  margin: 8px 0 0;
   padding: 0;
   color: var(--text);
   list-style: none;
@@ -328,7 +341,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 8px 10px;
 }
 
 .token-table,
@@ -704,11 +717,11 @@
 
 .wt-map-wrap {
   display: flex;
-  flex: 1 1 316px;
+  flex: 1 1 340px;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
-  padding: 8px;
+  padding: 14px 20px;
   border-radius: var(--neo-r-card);
   box-shadow: var(--neo-elevado-pequeno);
   overflow-x: auto;
@@ -727,8 +740,10 @@
 .wt-map-label {
   position: absolute;
   color: var(--text-2);
+  overflow-wrap: anywhere;
   font-family: var(--fonte-mono);
   font-size: var(--ui-texto-p);
+  line-height: 1.3;
 }
 
 .wt-map-label.centro {
@@ -758,23 +773,29 @@
 
 .wt-card-head {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
   min-width: 0;
 }
 
 .wt-name {
-  display: flex;
-  flex: 1 1 0;
   min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--fonte-mono);
   font-weight: 600;
 }
 
 .wt-branch {
-  display: flex;
-  min-width: 0;
+  display: inline-block;
+  max-width: 100%;
+  padding: 3px 12px;
+  border-radius: var(--neo-r-chip);
+  box-shadow: var(--neo-elevado-pequeno);
+  overflow-wrap: anywhere;
   font-family: var(--fonte-mono);
+  font-size: var(--ui-texto-p);
 }
 
 .wt-state {

@@ -13,7 +13,7 @@ type Props = {
 
 /**
  * Abas dos arquivos abertos, na linguagem do menu principal: trilho elevado e a aba ativa afundada.
- * Os nomes nunca cortam; quando não cabem, o trilho rola.
+ * Nome longo corta com "…" (a dica mostra o caminho) e o "×" continua à vista; muitas abas rolam.
  */
 export function AbasArquivos({ abas, ativa, onAtivar, onFechar }: Props) {
   const trilho = useRef<HTMLDivElement>(null);
@@ -39,8 +39,8 @@ export function AbasArquivos({ abas, ativa, onAtivar, onFechar }: Props) {
                 dica={f.path}
                 onClick={() => onAtivar(f.path)}
               >
-                {f.name}
-                {f.content !== f.saved ? " ●" : ""}
+                <span className="ui-corte">{f.name}</span>
+                {f.content !== f.saved && <span className="aba-suja">●</span>}
               </Botao>
               <BotaoIcone
                 rotulo={`Fechar ${f.name}`}

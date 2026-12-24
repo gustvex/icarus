@@ -114,12 +114,15 @@ export function ThemesScreen({ onClose }: { onClose: () => void }) {
       setIoMsg({ kind: "erro", text: result.error });
       return;
     }
-    const theme = makeCustom(result.name, result.colors);
+    const usados = new Set(listThemes().map((t) => t.name));
+    let nome = result.name;
+    for (let n = 2; usados.has(nome); n++) nome = `${result.name} (${n})`;
+    const theme = makeCustom(nome, result.colors);
     saveCustom(theme);
     setSelectedId(theme.id);
     setDrafts({});
     setConfirmDelete(false);
-    setIoMsg({ kind: "ok", text: `Tema "${result.name}" criado. O tema atual não mudou.` });
+    setIoMsg({ kind: "ok", text: `Tema "${nome}" criado. O tema atual não mudou.` });
   };
 
   const prontos = themes.filter((t) => t.builtin);

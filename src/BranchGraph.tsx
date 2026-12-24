@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { invoke } from "@tauri-apps/api/core";
 import { PR_ESTADO, PrCorner, PrDetails, prEstado, type Pr } from "./PrPanel";
 import { WorktreesView } from "./WorktreesView";
+import { semGit } from "./semGit";
 import { DesignIcon } from "./DesignIcon";
 import { Icon } from "./Icons";
 import { Botao, BotaoIcone, Dica, MenuSegmentado, TextoCortavel } from "./ui";
@@ -685,7 +686,7 @@ export function BranchGraph({
   const head = (
     <div className="graph-head">
       <div className="graph-head-lado">
-        {sub === "grafo" && (
+        {sub === "grafo" && !error && (
           <Dica texto="Commits de todas as branches">
             <span className="muted small graph-count">{commits.length} commits</span>
           </Dica>
@@ -703,6 +704,15 @@ export function BranchGraph({
         />
       </div>
       <div className="graph-head-lado fim">
+        {sub === "grafo" && (
+          <BotaoIcone
+            rotulo={loading ? "Carregando…" : "Atualizar"}
+            tamanho="g"
+            desativado={loading}
+            onClick={load}
+            icone={<DesignIcon name="atualizar" size={16} />}
+          />
+        )}
         <BotaoIcone
           rotulo="Tela cheia"
           tamanho="g"
@@ -714,15 +724,6 @@ export function BranchGraph({
             </svg>
           }
         />
-        {sub === "grafo" && (
-          <BotaoIcone
-            rotulo={loading ? "Carregando…" : "Atualizar"}
-            tamanho="g"
-            desativado={loading}
-            onClick={load}
-            icone={<DesignIcon name="atualizar" size={16} />}
-          />
-        )}
       </div>
     </div>
   );
@@ -732,6 +733,18 @@ export function BranchGraph({
       <div className="graph-view">
         {head}
         <WorktreesView root={root} version={version} />
+      </div>
+    );
+  }
+
+  if (error && semGit(error)) {
+    return (
+      <div className="graph-view">
+        {head}
+        <div className="empty">
+          <p>Esta pasta não usa Git, então não há grafo para mostrar.</p>
+          <p className="muted">Abra uma pasta com repositório Git para ver commits, branches e PRs.</p>
+        </div>
       </div>
     );
   }

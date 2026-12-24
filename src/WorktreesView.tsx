@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Botao, Campo, Cartao, Chip, TextoCortavel } from "./ui";
+import { semGit } from "./semGit";
+import { Botao, Campo, Cartao } from "./ui";
 
 /** Uma worktree como o backend (`git_worktrees`) devolve. */
 export type WorktreeStatus = {
@@ -24,7 +25,7 @@ type Tone = "ok" | "warn" | "muted";
 function stateOf(w: WorktreeStatus): { label: string; tone: Tone } {
   if (w.prunable) return { label: "Pasta sumida", tone: "warn" };
   if (w.locked) return { label: "Travada", tone: "warn" };
-  if (w.changes > 0) return { label: "Alterações não salvas", tone: "warn" };
+  if (w.changes > 0) return { label: "Alterações sem commit", tone: "warn" };
   if (w.terminals.length > 0) return { label: "Terminal aberto", tone: "ok" };
   return { label: "Parada", tone: "muted" };
 }
@@ -48,7 +49,7 @@ function WorktreeMap({ items }: { items: WorktreeStatus[] }) {
   const SIDE = 80;
   const arms = items.slice(1);
   const H = 110 + arms.length * ROW + 30;
-  // Os nomes são HTML por cima do desenho: assim cortam só quando não cabem e a dica mostra tudo.
+  // Os nomes são HTML por cima do desenho: aparecem inteiros e descem de linha quando não cabem.
   const pos = (i: number) => ({ x: i % 2 === 0 ? X_MAIN + SIDE : X_MAIN - SIDE, y: 120 + i * ROW });
   return (
     <div className="wt-map" style={{ width: W, height: H }}>
@@ -72,13 +73,13 @@ function WorktreeMap({ items }: { items: WorktreeStatus[] }) {
         })}
       </svg>
       <div className="wt-map-label" style={{ left: X_MAIN + 18, top: 40, width: W - X_MAIN - 20 }}>
-        <TextoCortavel texto={items[0]?.branch ?? "sem branch"} />
+        {items[0]?.branch ?? "sem branch"}
       </div>
       {arms.map((w, i) => {
         const { x, y } = pos(i);
         return (
-          <div key={w.path} className="wt-map-label centro" style={{ left: x - 65, top: y + 10, width: 130 }}>
-            <TextoCortavel texto={w.name} />
+          <div key={w.path} className="wt-map-label centro" style={{ left: x - 70, top: y + 10, width: 140 }}>
+            {w.name}
           </div>
         );
       })}
@@ -92,13 +93,11 @@ function WorktreeCard({ w, isMain }: { w: WorktreeStatus; isMain: boolean }) {
     <li>
       <Cartao className={`wt-card${w.is_current ? " current" : ""}`}>
         <div className="wt-card-head">
-          <span className="wt-name">
-            <TextoCortavel texto={w.name} />
-          </span>
+          <span className="wt-name">{w.name}</span>
           <span className={`wt-state ${state.tone}`}>{state.label}</span>
         </div>
-        <div className="wt-branch">
-          <Chip texto={w.branch ?? `sem branch (em ${w.head})`} />
+        <div>
+          <span className="wt-branch">{w.branch ?? `sem branch (em ${w.head})`}</span>
         </div>
         <div className="wt-line">
           {w.terminals.length > 0
@@ -166,6 +165,15 @@ export function WorktreesView({ root, version }: { root: string; version: number
   };
 
   const count = items.length;
+
+  if (error && semGit(error)) {
+    return (
+      <div className="empty">
+        <p>Esta pasta não usa Git, então não há worktrees.</p>
+        <p className="muted">Abra uma pasta com repositório Git para ver e criar worktrees.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="wt-view">

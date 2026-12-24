@@ -1,5 +1,5 @@
 import { IcarusMark } from "./Brand";
-import { SHORTCUTS } from "./commands";
+import { SHORTCUTS, rotuloAtalho } from "./commands";
 import { Botao } from "./ui";
 
 type Props = {
@@ -22,7 +22,7 @@ export function Welcome({ onOpenFolder, onOpenPalette }: Props) {
           Novo terminal
         </Botao>
         <Botao tamanho="g" onClick={onOpenPalette}>
-          Comandos <kbd>{SHORTCUTS.palette}</kbd>
+          Comandos <kbd>{rotuloAtalho(SHORTCUTS.palette)}</kbd>
         </Botao>
       </div>
     </section>
