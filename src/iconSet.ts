@@ -1,4 +1,4 @@
-// Gerado de design-v1/icones/*.svg (Lucide, licença ISC). Não edite à mão: rode o gerador de novo.
+// Gerado de design-v1/icones/*.svg (Lucide, licença ISC) e, para modelo, assistente e esforço, de design-v2/icones/*-16.svg (traço próprio).
 // Cada ícone é uma lista de elementos [tag, atributos]; o traço vem do componente Ico (ver Icons.tsx).
 
 export type IconNode = [tag: string, props: Record<string, string>];
@@ -91,10 +91,6 @@ export const ICON_NODES = {
     ["line", {"x1":"12","x2":"12","y1":"8","y2":"12"}],
     ["line", {"x1":"12","x2":"12.01","y1":"16","y2":"16"}],
   ],
-  "esforco": [
-    ["path", {"d":"m12 14 4-4"}],
-    ["path", {"d":"M3.34 19a10 10 0 1 1 17.32 0"}],
-  ],
   "excluir": [
     ["path", {"d":"M10 11v6"}],
     ["path", {"d":"M14 11v6"}],
@@ -166,12 +162,6 @@ export const ICON_NODES = {
     ["path", {"d":"M12 16v-4"}],
     ["path", {"d":"M12 8h.01"}],
   ],
-  "modelo": [
-    ["path", {"d":"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"}],
-    ["path", {"d":"M20 2v4"}],
-    ["path", {"d":"M22 4h-4"}],
-    ["circle", {"cx":"4","cy":"20","r":"2"}],
-  ],
   "novo-terminal": [
     ["path", {"d":"M5 12h14"}],
     ["path", {"d":"M12 5v14"}],
@@ -210,6 +200,46 @@ export const ICON_NODES = {
   ],
   "seta-baixo": [
     ["path", {"d":"m6 9 6 6 6-6"}],
+  ],
+  "modelo-opus": [
+    ["polygon", {"points":"4.50,19.50 13.59,13.17 20.50,4.50 12.06,11.53"}],
+    ["polygon", {"points":"4.50,19.50 13.16,15.87 20.50,10.00 12.23,14.30"}],
+    ["polygon", {"points":"4.50,19.50 12.08,18.30 19.00,15.00 11.62,16.83"}],
+  ],
+  "modelo-sonnet": [
+    ["polygon", {"points":"5.00,19.50 13.87,14.03 20.50,6.00 12.30,12.24"}],
+    ["polygon", {"points":"5.00,19.50 12.31,17.42 18.50,13.00 11.52,15.78"}],
+  ],
+  "modelo-haiku": [
+    ["polygon", {"points":"5.50,18.50 13.70,14.85 19.50,8.00 12.02,12.61"}],
+  ],
+  "modelo-fable": [
+    ["path", {"d":"M4.5 19.5 C7 11 13 6 20.5 4.5 C17 9 14.5 13.5 13.5 19 Z"}],
+  ],
+  "assistente": [
+    ["path", {"d":"M12 5 V2.6"}],
+    ["rect", {"x":"3.2","y":"5","width":"17.6","height":"14","rx":"5"}],
+    ["path", {"d":"M8.5 11 V12 M15.5 11 V12"}],
+  ],
+  "esforco-1": [
+    ["path", {"d":"M4.90 16.10 A8.2 8.2 0 1 1 19.10 16.10"}],
+    ["line", {"x1":"12","y1":"12","x2":"6.63","y2":"15.10"}],
+  ],
+  "esforco-2": [
+    ["path", {"d":"M4.90 16.10 A8.2 8.2 0 1 1 19.10 16.10"}],
+    ["line", {"x1":"12","y1":"12","x2":"6.63","y2":"8.90"}],
+  ],
+  "esforco-3": [
+    ["path", {"d":"M4.90 16.10 A8.2 8.2 0 1 1 19.10 16.10"}],
+    ["line", {"x1":"12","y1":"12","x2":"12.00","y2":"5.80"}],
+  ],
+  "esforco-4": [
+    ["path", {"d":"M4.90 16.10 A8.2 8.2 0 1 1 19.10 16.10"}],
+    ["line", {"x1":"12","y1":"12","x2":"17.37","y2":"8.90"}],
+  ],
+  "esforco-5": [
+    ["path", {"d":"M4.90 16.10 A8.2 8.2 0 1 1 19.10 16.10"}],
+    ["line", {"x1":"12","y1":"12","x2":"17.37","y2":"15.10"}],
   ],
 } satisfies Record<string, IconNode[]>;
 

@@ -2443,3 +2443,26 @@ kbd {
 .mascote-slot:empty {
   display: none;
 }
+
+/* Emblemas do Claude (item 3): 16 px, traço na cor do texto. */
+.model-chip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.model-emblem {
+  flex: none;
+  color: currentColor;
+}
+
+.model-pop-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.model-effort {
+  align-items: center;
+  gap: 6px;
+}

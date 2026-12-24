@@ -2,6 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { DEFAULT_MODEL, EFFORTS, MODELS, effortName, modelName } from "./claudeOptions";
+import { Ico } from "./Icons";
+import type { IconName } from "./iconSet";
+
+/** Emblema do modelo (16 px). Terminal comum não tem emblema. */
+const modelIcon = (id: string): IconName | null =>
+  id.includes("opus") ? "modelo-opus" : id.includes("sonnet") ? "modelo-sonnet" : id.includes("haiku") ? "modelo-haiku" : id.includes("fable") ? "modelo-fable" : null;
+
+/** Mostrador de esforço: 1 Mínimo, 2 Baixo, 3 Médio, 4 Alto, 5 Muito alto. "Máximo" usa o nível 5. */
+const EFFORT_LEVEL: Record<string, number> = { low: 2, medium: 3, high: 4, xhigh: 5, max: 5 };
+const effortIcon = (id: string): IconName | null => (EFFORT_LEVEL[id] ? (`esforco-${EFFORT_LEVEL[id]}` as IconName) : null);
 
 type Props = {
   model: string;
@@ -72,7 +82,9 @@ export function ModelPicker({ model, effort, onModel, onEffort }: Props) {
         aria-expanded={open}
         title="Modelo e esforço deste terminal"
       >
-        <span>
+        <span className="model-chip-label">
+          {modelIcon(model) && <Ico name={modelIcon(model)!} size={16} className="model-emblem" />}
+          {effortIcon(effort) && <Ico name={effortIcon(effort)!} size={16} className="model-emblem" />}
           Claude {modelName(model)} · {effortName(effort)}
         </span>
         <span className="model-caret" aria-hidden>
@@ -89,7 +101,10 @@ export function ModelPicker({ model, effort, onModel, onEffort }: Props) {
             style={{ top: pos.top, right: pos.right }}
           >
             <div className="model-pop-head">
-              <div className="model-pop-title">Claude</div>
+              <div className="model-pop-title">
+                <Ico name="assistente" size={16} className="model-emblem" />
+                Claude
+              </div>
               <div className="model-pop-sub">{version}</div>
             </div>
             <input
@@ -111,6 +126,7 @@ export function ModelPicker({ model, effort, onModel, onEffort }: Props) {
                   <span className="model-radio" aria-hidden>
                     {m.id === model ? "✓" : ""}
                   </span>
+                  {modelIcon(m.id) && <Ico name={modelIcon(m.id)!} size={16} className="model-emblem" />}
                   <span className="model-name">Claude {m.name}</span>
                   {m.id === DEFAULT_MODEL && <span className="model-tag">predefinido</span>}
                 </button>
@@ -119,6 +135,7 @@ export function ModelPicker({ model, effort, onModel, onEffort }: Props) {
             </div>
             <div className="model-effort">
               <span className="muted small">Esforço</span>
+              {effortIcon(effort) && <Ico name={effortIcon(effort)!} size={16} className="model-emblem" />}
               <select
                 className="effort-select"
                 aria-label="Esforço"
