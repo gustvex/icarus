@@ -82,3 +82,63 @@
   opacity: 1;
   transition: opacity 120ms ease 400ms;
 }
+
+/* ----- Kit neomórfico (passo 2): casca do painel direito. O conteúdo (Git e Claude) não muda. ----- */
+
+/* Superfície neo, sem a linha de divisão à esquerda. */
+.panel {
+  background: var(--bg-neo);
+  border-left: 0;
+}
+
+/* Botão de recolher/abrir: mesmo desenho do botão da barra de arquivos. */
+.panel-toggle {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--neo-r-quadrado);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-elevado-pequeno);
+  color: var(--neo-texto);
+}
+
+.panel-toggle:hover:not(:disabled) {
+  border-color: transparent;
+  color: var(--text-strong);
+  box-shadow: var(--neo-hover);
+}
+
+.panel-toggle:active:not(:disabled) {
+  box-shadow: var(--neo-afundado);
+}
+
+/* Ícones da faixa recolhida: pastilhas elevadas; a ativa fica afundada. */
+.panel-rail-btn {
+  border: 0;
+  border-radius: var(--neo-r-quadrado);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-elevado-pequeno);
+  color: var(--neo-texto);
+}
+
+.panel-rail-btn:hover:not(:disabled) {
+  border-color: transparent;
+  color: var(--text-strong);
+  box-shadow: var(--neo-hover);
+}
+
+.panel-rail-btn:active:not(:disabled) {
+  box-shadow: var(--neo-afundado);
+}
+
+.panel-rail-btn.active {
+  color: var(--text-strong);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-afundado);
+}
+
+.panel-toggle:focus-visible,
+.panel-rail-btn:focus-visible {
+  outline: var(--neo-foco-largura) solid var(--accent);
+  outline-offset: var(--neo-foco-folga);
+}

@@ -71,3 +71,74 @@
   opacity: 1;
   transition: opacity 120ms ease 400ms;
 }
+
+/* ----- Kit neomórfico (passo 2): barra de arquivos em superfície escura, sem vidro ----- */
+
+/* Barra inteira na superfície neo: sem fundo translúcido nem desfoque. A borda direita some. */
+.sidebar.glass {
+  background: var(--bg-neo);
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  border-right: 0;
+}
+
+/* Botão de recolher/abrir: pastilha elevada; afunda ao apertar; sem a borda de hover do sistema. */
+.sidebar-toggle {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--neo-r-quadrado);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-elevado-pequeno);
+  color: var(--neo-texto);
+}
+
+.sidebar-toggle:hover:not(:disabled) {
+  border-color: transparent;
+  color: var(--text-strong);
+  box-shadow: var(--neo-hover);
+}
+
+.sidebar-toggle:active:not(:disabled) {
+  box-shadow: var(--neo-afundado);
+}
+
+/* Lista de arquivos: cartão afundado com cantos grandes. Ocupa o resto da barra. */
+.sidebar .files-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 4px 10px 10px;
+  padding: 6px 4px;
+  border-radius: var(--neo-r-card);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-afundado);
+  overflow: hidden;
+}
+
+.sidebar .files-pane .tree {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Linha selecionada: afundada, sem a barra de acento à esquerda. */
+.sidebar .tree-row.selected {
+  background: transparent;
+  color: var(--text-strong);
+  border-radius: var(--neo-r-item-menu);
+  box-shadow: var(--neo-afundado);
+}
+
+.sidebar .tree-row:hover:not(:disabled) {
+  border-radius: var(--neo-r-item-menu);
+}
+
+/* Foco pelo teclado: contorno de 2 px no acento, com folga de 4 px (item 50). */
+.sidebar-toggle:focus-visible,
+.sidebar .tree-row:focus-visible {
+  outline: var(--neo-foco-largura) solid var(--accent);
+  outline-offset: var(--neo-foco-folga);
+}
