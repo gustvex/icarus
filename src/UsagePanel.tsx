@@ -423,6 +423,26 @@ export function UsageCard() {
 }
 
 /** Anel de sessão no rodapé; ao clicar abre o cartão de uso logo acima. */
+function weekLeft(usage: ClaudeUsage | null): number | null {
+  const used = usage?.rate_limits?.seven_day?.used_percentage;
+  return typeof used === "number" ? clampPct(100 - used) : null;
+}
+
+/** Cor do anel pela folga da sessão: verde a partir de 40%, âmbar a partir de 15%, vermelho abaixo. */
+function bandOf(left: number | null): "ok" | "warn" | "low" | "none" {
+  if (left === null) return "none";
+  if (left >= 40) return "ok";
+  if (left >= 15) return "warn";
+  return "low";
+}
+
+/** Dica do anel: sessão e semana, cada uma com a porcentagem restante. */
+function usageTip(left: number | null, week: number | null): string {
+  const s = left === null ? "sem dados" : `${left}% restante`;
+  const w = week === null ? "sem dados" : `${week}% restante`;
+  return `Uso do Claude\nSessão de 5 horas: ${s}\nSemana: ${w}`;
+}
+
 export function UsageRing() {
   const { usage, loading, load } = useClaudeUsage();
   const [open, setOpen] = useState(false);
@@ -458,7 +478,10 @@ export function UsageRing() {
   };
 
   const left = sessionLeft(usage);
-  const R = 10;
+  const week = weekLeft(usage);
+  const band = bandOf(left);
+  const tip = usageTip(left, week);
+  const R = 7.5;
   const C = 2 * Math.PI * R;
 
   return (
@@ -466,37 +489,29 @@ export function UsageRing() {
       <button
         ref={buttonRef}
         type="button"
-        className="usage-ring"
+        className={`usage-ring ${band}`}
         aria-label="Uso do Claude"
         aria-expanded={open}
-        title="Uso do Claude"
+        title={tip}
         onClick={toggle}
       >
-        <svg width={24} height={24} viewBox="0 0 24 24" aria-hidden="true">
-          <circle className="usage-ring-track" cx={12} cy={12} r={R} fill="none" strokeWidth={2} />
+        <svg width={18} height={18} viewBox="0 0 18 18" aria-hidden="true">
+          <circle className="usage-ring-track" cx={9} cy={9} r={R} fill="none" strokeWidth={2.2} />
           {left !== null && left > 0 && (
             <circle
               className="usage-ring-arc"
-              cx={12}
-              cy={12}
+              cx={9}
+              cy={9}
               r={R}
               fill="none"
-              strokeWidth={2}
+              strokeWidth={2.2}
               strokeLinecap="round"
               strokeDasharray={`${(C * left) / 100} ${C}`}
-              transform="rotate(-90 12 12)"
+              transform="rotate(-90 9 9)"
             />
           )}
-          <text
-            className="usage-ring-text"
-            x={12}
-            y={12}
-            textAnchor="middle"
-            dominantBaseline="central"
-          >
-            {left === null ? "–" : Math.round(left)}
-          </text>
         </svg>
+        <span className="usage-ring-pct">{left === null ? "–" : `${left}%`}</span>
       </button>
       {open &&
         createPortal(
