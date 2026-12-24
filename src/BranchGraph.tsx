@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { PrDetails, PrList, type Pr } from "./PrPanel";
+import { PrCorner, PrDetails, type Pr } from "./PrPanel";
 import { PALETTE } from "./palette";
 
 // Grafo de branches desenhado à mão em SVG. Cada faixa (lane) é uma coluna;
-// cada commit ocupa uma linha. Não usa biblioteca de grafo.
-// Ao lado do gráfico: lista de PRs abertos e painel de detalhes (commit ou PR).
+// cada commit ocupa uma linha. O gráfico usa a área toda; os PRs ficam num bloco
+// pequeno no canto superior direito; detalhes abrem num painel flutuante
+// (Esc ou clique fora fecha).
 
 type Commit = {
   hash: string;
@@ -26,9 +27,14 @@ type Row = {
 
 type Selection = { kind: "commit"; hash: string } | { kind: "pr"; number: number } | null;
 
-const ROW = 30;
+const ROW = 28;
 const LANE = 16;
-const PAD = 14;
+const PAD = 12;
+/** Altura de cada linha de PR no bloco do canto, e o que ocupa fora da lista (título, margens). */
+const PR_ROW = 22;
+const PR_OVERHEAD = 62;
+/** Largura do bloco de PRs (px). A lista de commits deixa esse espaço livre à direita. */
+const PR_BLOCK_W = 236;
 const colorOf = (lane: number) => PALETTE.lanes[lane % PALETTE.lanes.length];
 
 function parse(raw: string): Commit[] {
@@ -97,28 +103,59 @@ function layout(commits: Commit[]): { rows: Row[]; width: number } {
   return { rows, width };
 }
 
-type Badge = { kind: "head" | "branch" | "remote" | "tag"; label: string };
+type Pill = { kind: "head" | "branch" | "remote" | "tag"; label: string; both?: boolean };
 
-function badgeOf(raw: string): Badge {
-  if (raw.startsWith("HEAD -> ")) return { kind: "head", label: raw.slice(8) };
-  if (raw === "HEAD") return { kind: "head", label: "HEAD" };
-  if (raw.startsWith("tag: ")) return { kind: "tag", label: raw.slice(5) };
-  if (raw.startsWith("origin/") || raw.startsWith("remotes/")) return { kind: "remote", label: raw };
-  return { kind: "branch", label: raw };
+/**
+ * Rótulos do commit. "x" e "origin/x" que apontam para o mesmo commit viram um rótulo só
+ * (com a marca "+ origin"); o que sobra de origin/ aparece sozinho.
+ */
+function pillsOf(refs: string[]): Pill[] {
+  let head: string | null = null;
+  const locals: string[] = [];
+  const remotes: string[] = [];
+  const tags: string[] = [];
+  for (const raw of refs) {
+    if (raw === "HEAD") continue;
+    if (raw.startsWith("HEAD -> ")) {
+      head = raw.slice(8);
+      continue;
+    }
+    if (raw.startsWith("tag: ")) {
+      tags.push(raw.slice(5));
+      continue;
+    }
+    if (raw.startsWith("origin/")) {
+      const name = raw.slice(7);
+      if (name !== "HEAD") remotes.push(name);
+      continue;
+    }
+    locals.push(raw);
+  }
+
+  const pills: Pill[] = [];
+  const names = head ? [head, ...locals.filter((n) => n !== head)] : locals;
+  for (const name of names) {
+    const both = remotes.includes(name);
+    if (both) remotes.splice(remotes.indexOf(name), 1);
+    pills.push({ kind: name === head ? "head" : "branch", label: name, both });
+  }
+  for (const name of remotes) pills.push({ kind: "remote", label: `origin/${name}` });
+  for (const tag of tags) pills.push({ kind: "tag", label: tag });
+  return pills;
 }
 
 /** Nome puro da branch numa referência do Git ("HEAD -> x", "origin/x" viram "x"). */
 const branchName = (raw: string) => raw.replace(/^HEAD -> /, "").replace(/^origin\//, "");
 
 function GraphSvg({
-  commits,
   rows,
   width,
+  commits,
   prHashes,
 }: {
-  commits: Commit[];
   rows: Row[];
   width: number;
+  commits: Commit[];
   prHashes: Set<string>;
 }) {
   const x = (lane: number) => PAD + lane * LANE;
@@ -169,7 +206,7 @@ function GraphSvg({
 
     const isMerge = commit.parents.length > 1;
     const isHead = commit.refs.some((ref) => ref.startsWith("HEAD"));
-    // Commit que é a ponta de um PR aberto ganha um anel azul.
+    // Commit que é a ponta de um PR aberto ganha um anel.
     if (prHashes.has(commit.hash)) {
       items.push(
         <circle key={`pr${i}`} cx={xc} cy={ym} r={8} fill="none" style={{ stroke: PALETTE.accent }} strokeWidth={1.5} />,
@@ -269,6 +306,10 @@ export function BranchGraph({ root, version }: { root: string; version: number }
   const [prs, setPrs] = useState<Pr[] | null>(null);
   const [prError, setPrError] = useState<string | null>(null);
   const [prLoading, setPrLoading] = useState(false);
+  const [prOpen, setPrOpen] = useState(false);
+  const [stageH, setStageH] = useState(0);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -303,11 +344,40 @@ export function BranchGraph({ root, version }: { root: string; version: number }
     load();
   }, [root, version, load]);
 
-  // Os PRs mudam só ao trocar de pasta (ou pelo botão Atualizar): evita chamar o GitHub a cada arquivo salvo.
+  // Os PRs mudam só ao trocar de pasta (ou pelo botão): evita chamar o GitHub a cada arquivo salvo.
   useEffect(() => {
     setSelection(null);
+    setPrOpen(false);
     loadPrs();
   }, [root, loadPrs]);
+
+  // Mede a área do gráfico para saber quantos PRs cabem no bloco do canto sem rolagem.
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const measure = () => setStageH(el.clientHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Painel flutuante: fecha com Esc ou com clique fora dele.
+  useEffect(() => {
+    if (!selection) return;
+    const onDown = (e: MouseEvent) => {
+      if (!popRef.current?.contains(e.target as Node)) setSelection(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelection(null);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [selection]);
 
   const laid = useMemo(() => layout(commits), [commits]);
 
@@ -329,33 +399,31 @@ export function BranchGraph({ root, version }: { root: string; version: number }
 
   const selectPr = (pr: Pr) => {
     setSelection({ kind: "pr", number: pr.number });
-    // Se a ponta do PR aparece no gráfico, rola a lista até a linha dele.
+    // Se a ponta do PR aparece no gráfico, rola até a linha dele.
     const tip = commits.find((c) => (prsByHash.get(c.hash) ?? []).some((p) => p.number === pr.number));
     if (tip) document.getElementById(`row-${tip.hash}`)?.scrollIntoView({ block: "nearest" });
   };
 
+  const capacity = Math.max(1, Math.floor((stageH - PR_OVERHEAD) / PR_ROW));
+
   return (
     <div className="graph-view">
-      <div className="graph-main">
-        <div className="graph-head">
-          <span className="muted small">
-            Branches e commits · últimos {commits.length} de todas as branches
-          </span>
-          <button onClick={load} disabled={loading}>
-            {loading ? "Carregando…" : "Atualizar"}
-          </button>
-        </div>
+      <div className="graph-head">
+        <span className="muted small">Branches e commits · {commits.length} de todas as branches</span>
+        <button onClick={load} disabled={loading}>
+          {loading ? "Carregando…" : "Atualizar"}
+        </button>
+      </div>
 
-        {error && <p className="error">Não consegui ler o histórico: {error}</p>}
-        {!error && !loading && commits.length === 0 && (
-          <p className="muted">Nenhum commit ainda nesta pasta.</p>
-        )}
+      {error && <p className="error">Não consegui ler o histórico: {error}</p>}
+      {!error && !loading && commits.length === 0 && <p className="muted">Nenhum commit ainda nesta pasta.</p>}
 
+      <div className="graph-stage" ref={stageRef}>
         <div className="graph-scroll">
           {commits.length > 0 && (
             <div className="graph">
-              <GraphSvg commits={commits} rows={laid.rows} width={laid.width} prHashes={prHashes} />
-              <div className="graph-list">
+              <GraphSvg rows={laid.rows} width={laid.width} commits={commits} prHashes={prHashes} />
+              <div className="graph-list" style={{ paddingRight: (prs?.length ?? 0) > 0 ? PR_BLOCK_W + 16 : 8 }}>
                 {commits.map((c) => {
                   const picked = selection?.kind === "commit" && selection.hash === c.hash;
                   return (
@@ -367,14 +435,12 @@ export function BranchGraph({ root, version }: { root: string; version: number }
                       title={c.hash}
                       onClick={() => setSelection({ kind: "commit", hash: c.hash })}
                     >
-                      {c.refs.map((ref) => {
-                        const b = badgeOf(ref);
-                        return (
-                          <span key={ref} className={`ref ref-${b.kind}`}>
-                            {b.label}
-                          </span>
-                        );
-                      })}
+                      {pillsOf(c.refs).map((p) => (
+                        <span key={`${p.kind}-${p.label}`} className={`ref ref-${p.kind}`}>
+                          {p.label}
+                          {p.both && <em className="ref-both">+ origin</em>}
+                        </span>
+                      ))}
                       {(prsByHash.get(c.hash) ?? []).map((pr) => (
                         <span key={pr.number} className="pr-badge" title={pr.title}>
                           #{pr.number}
@@ -391,25 +457,26 @@ export function BranchGraph({ root, version }: { root: string; version: number }
             </div>
           )}
         </div>
-      </div>
 
-      <aside className="graph-side">
-        <PrList
+        <PrCorner
           prs={prs}
           error={prError}
           loading={prLoading}
           selected={pickedPr?.number ?? null}
           onSelect={selectPr}
           onRefresh={loadPrs}
+          capacity={capacity}
+          open={prOpen}
+          onToggle={() => setPrOpen((o) => !o)}
         />
-        <div className="graph-details">
-          {pickedPr && <PrDetails key={pickedPr.number} pr={pickedPr} />}
-          {pickedCommit && <CommitDetails key={pickedCommit.hash} commit={pickedCommit} />}
-          {!pickedPr && !pickedCommit && (
-            <p className="muted small detail-empty">Clique em um commit ou em um PR para ver os detalhes.</p>
-          )}
-        </div>
-      </aside>
+
+        {(pickedPr || pickedCommit) && (
+          <div className="graph-pop" ref={popRef} role="dialog" aria-label="Detalhes">
+            {pickedPr && <PrDetails key={pickedPr.number} pr={pickedPr} />}
+            {pickedCommit && <CommitDetails key={pickedCommit.hash} commit={pickedCommit} />}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

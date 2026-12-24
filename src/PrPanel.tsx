@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 // Pull requests abertos (via GitHub CLI) e o painel de detalhes do PR escolhido.
-// Fica dentro da aba Grafo, do lado direito do gráfico.
+// O bloco de PRs fica no canto superior direito do gráfico; os detalhes abrem em painel flutuante.
 
 export type Pr = {
   number: number;
@@ -17,13 +17,20 @@ export type Pr = {
 
 type PrFile = { path: string; additions?: number; deletions?: number };
 
-export function PrList({
+/**
+ * Bloco compacto de PRs: uma linha por PR. Mostra só o que cabe sem rolagem;
+ * o resto vira "+N", que abre a lista completa.
+ */
+export function PrCorner({
   prs,
   error,
   loading,
   selected,
   onSelect,
   onRefresh,
+  capacity,
+  open,
+  onToggle,
 }: {
   prs: Pr[] | null;
   error: string | null;
@@ -31,44 +38,64 @@ export function PrList({
   selected: number | null;
   onSelect: (pr: Pr) => void;
   onRefresh: () => void;
+  capacity: number;
+  open: boolean;
+  onToggle: () => void;
 }) {
+  const list = prs ?? [];
+  // Se não cabe tudo, a última linha dá lugar ao "+N".
+  const fits = list.length <= capacity;
+  const shownCount = open || fits ? list.length : Math.max(1, capacity - 1);
+  const shown = list.slice(0, shownCount);
+  const hidden = list.length - shown.length;
+
   return (
-    <section className="pr-section" aria-label="Pull requests">
-      <div className="side-head">
-        <span className="section-title">Pull requests{prs ? ` · ${prs.length}` : ""}</span>
-        <button onClick={onRefresh} disabled={loading}>
-          {loading ? "Carregando…" : "Atualizar"}
+    <section className={`pr-corner${open ? " open" : ""}`} aria-label="Pull requests">
+      <div className="pr-corner-head">
+        <span className="section-title">Pull requests{prs ? ` · ${list.length}` : ""}</span>
+        <button
+          type="button"
+          className="pr-refresh"
+          onClick={onRefresh}
+          disabled={loading}
+          title="Atualizar PRs"
+          aria-label="Atualizar PRs"
+        >
+          {loading ? "…" : "↻"}
         </button>
       </div>
 
       {error && (
-        <p className="error small">
-          Não consegui listar os PRs. Verifique se o GitHub CLI (<code>gh</code>) está instalado e
-          logado: {error}
+        <p className="error small" title={error}>
+          PRs indisponíveis. Verifique o GitHub CLI (gh).
         </p>
       )}
-      {!error && prs === null && loading && <p className="muted small">Carregando PRs…</p>}
-      {!error && prs && prs.length === 0 && (
-        <p className="muted small">Nenhum PR aberto neste repositório.</p>
-      )}
+      {!error && prs && list.length === 0 && <p className="muted small">Nenhum PR aberto.</p>}
 
-      <div className="pr-list">
-        {prs?.map((pr) => (
+      <div className="pr-corner-list">
+        {shown.map((pr) => (
           <button
             key={pr.number}
-            className={`pr-row ${selected === pr.number ? "picked" : ""}`}
+            type="button"
+            className={`pr-chip${selected === pr.number ? " picked" : ""}`}
             onClick={() => onSelect(pr)}
-            title={pr.url}
+            title={`${pr.title}${pr.isDraft ? " (rascunho)" : ""} · ${pr.headRefName} → ${pr.baseRefName}`}
           >
-            <span className="pr-title">
-              #{pr.number} {pr.title}
-              {pr.isDraft ? " (rascunho)" : ""}
-            </span>
-            <span className="muted small">
-              {pr.headRefName} → {pr.baseRefName} · {pr.author?.login ?? "desconhecido"}
-            </span>
+            <i className={`pr-dot ${pr.isDraft ? "draft" : "open"}`} aria-hidden="true" />
+            <span className="pr-chip-num">#{pr.number}</span>
+            <span className="pr-chip-title">{pr.title}</span>
           </button>
         ))}
+        {hidden > 0 && (
+          <button type="button" className="pr-more" onClick={onToggle}>
+            +{hidden}
+          </button>
+        )}
+        {open && list.length > capacity && (
+          <button type="button" className="pr-more" onClick={onToggle}>
+            Recolher
+          </button>
+        )}
       </div>
     </section>
   );

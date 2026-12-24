@@ -737,81 +737,143 @@ button.primary:hover:not(:disabled) {
 
 /* ----- Grafo de branches ----- */
 
+/* Grafo ocupa a área toda; PRs e detalhes flutuam por cima dele. */
 .graph-view {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
-  height: 100%;
-  min-height: 0;
-}
-
-.graph-main {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-width: 0;
+  height: 100%;
   min-height: 0;
+  min-width: 0;
   padding: 10px 14px;
 }
 
-/* Painel da direita: PRs em cima (com rolagem própria) e detalhes embaixo. */
-.graph-side {
-  display: flex;
-  flex-direction: column;
+.graph-stage {
+  position: relative;
+  flex: 1;
   min-height: 0;
-  min-width: 0;
-  border-left: 1px solid var(--border);
-  background: var(--bg-2);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.16);
+  border: 1px solid var(--border);
+  overflow: hidden;
 }
 
-.pr-section {
+/* Bloco de PRs no canto superior direito: uma linha por PR, sem rolagem se couber. */
+.pr-corner {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 5;
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  max-height: 42%;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--border);
-  gap: 6px;
+  gap: 2px;
+  width: 236px;
+  max-height: calc(100% - 20px);
+  padding: 6px 6px 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-1) 94%, transparent);
 }
 
-.side-head {
+.pr-corner-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 22px;
 }
 
-.pr-list {
+.pr-refresh {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.pr-corner-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 1px;
   min-height: 0;
+}
+
+.pr-corner.open .pr-corner-list {
+  max-height: 60%;
   overflow: auto;
 }
 
-.pr-row {
+.pr-chip {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  align-items: center;
+  gap: 6px;
   width: 100%;
-  padding: 7px 9px;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
   text-align: left;
-  border-radius: 8px;
-  border-color: transparent;
-  background: rgba(255, 255, 255, 0.03);
-  box-shadow: none;
+  cursor: pointer;
+  min-width: 0;
 }
 
-.pr-row.picked {
+.pr-chip:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.pr-chip.picked {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
 }
 
-.pr-row .muted {
+.pr-chip-num {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.pr-chip-title {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 100%;
+}
+
+.pr-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.pr-dot.open {
+  background: var(--success);
+}
+
+.pr-dot.draft {
+  background: var(--warning);
+}
+
+.pr-more {
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ref-both {
+  margin-left: 4px;
+  font-style: normal;
+  opacity: 0.6;
+  font-size: 10px;
 }
 
 /* Marcador de PR na linha do commit de origem. */
@@ -826,15 +888,20 @@ button.primary:hover:not(:disabled) {
   font-weight: 600;
 }
 
-.graph-details {
-  flex: 1;
-  min-height: 0;
+/* Detalhes de PR ou commit: painel flutuante sobre o gráfico, sem espaço reservado. */
+.graph-pop {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 6;
+  width: min(400px, calc(100% - 24px));
+  max-height: 62%;
   overflow: auto;
   padding: 12px;
-}
-
-.detail-empty {
-  margin: 8px 2px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-1);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
 }
 
 .detail-body {
@@ -927,19 +994,19 @@ button.primary:hover:not(:disabled) {
   gap: 8px;
 }
 
+/* Rolagem só dentro do gráfico, na vertical. */
 .graph-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.16);
-  border: 1px solid var(--border);
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 4px 0;
 }
 
 .graph {
   display: flex;
+  align-items: flex-start;
   min-width: 100%;
-  width: max-content;
 }
 
 .graph-svg {
@@ -950,7 +1017,8 @@ button.primary:hover:not(:disabled) {
 .graph-list {
   display: flex;
   flex-direction: column;
-  min-width: 360px;
+  flex: 1;
+  min-width: 0;
   padding-right: 8px;
 }
 
