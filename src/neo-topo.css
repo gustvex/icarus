@@ -1,0 +1,161 @@
+/* Kit neomórfico escuro nos componentes do Dev Icarus (sprint-4): rodapé com Comandos, Terminal e Ajustes,
+   popover de Ajustes, seletor de visões, Grafo e Worktrees, e abas do Editor.
+   (icarus-design/design-v3/mudancas.md, itens 43 a 52.)
+   Importado depois de neo.css, que já vem depois do App.css. Só variáveis de neo.css; sem âmbar. */
+
+/* ----- Rodapé da barra lateral e da aba Grafo: botões quadrados 40x40, raio 12, sombra elevada pequena ----- */
+
+.sidebar-foot .icon-btn {
+  width: var(--neo-tam-quadrado);
+  height: var(--neo-tam-quadrado);
+  border: none;
+  border-radius: var(--neo-r-quadrado);
+  background: var(--bg-neo);
+  color: var(--neo-texto);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+.sidebar-foot .icon-btn:hover:not(:disabled) {
+  background: var(--bg-neo);
+  color: var(--neo-texto);
+  box-shadow: var(--neo-hover);
+}
+
+.sidebar-foot .icon-btn:active:not(:disabled) {
+  box-shadow: var(--neo-afundado);
+}
+
+.sidebar-foot .icon-btn:disabled {
+  color: var(--neo-desativado);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+/* ----- Popover de Ajustes: cartão sólido, raio 16; item em hover afundado ----- */
+
+.sidebar-foot .popover {
+  border: none;
+  border-radius: var(--neo-r-menu);
+  background: var(--neo-cartao);
+  box-shadow: var(--neo-elevado);
+}
+
+.sidebar-foot .popover-choice {
+  border-radius: var(--neo-r-item-menu);
+}
+
+.sidebar-foot .popover-choice:hover:not(:disabled) {
+  background: var(--bg-neo);
+  box-shadow: var(--neo-afundado);
+}
+
+/* ----- Seletor de visões (Editor / Terminais / Grafo): pílula 40 de altura, aba ativa afundada ----- */
+
+.view-switch .seg {
+  height: var(--neo-h-pilula);
+  box-sizing: border-box;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--neo-r-pilula);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+.view-switch .seg button {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--neo-texto-2);
+  box-shadow: none;
+}
+
+.view-switch .seg button:hover:not(:disabled):not(.active) {
+  background: transparent;
+  color: var(--neo-texto);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+.view-switch .seg button.active {
+  background: var(--bg-neo);
+  color: var(--accent);
+  box-shadow: var(--neo-afundado);
+}
+
+/* ----- Grafo: contêiner e botões Grafo / Worktrees ----- */
+
+.graph-stage {
+  border: none;
+  border-radius: var(--neo-r-card);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-elevado);
+}
+
+.wt-map-wrap {
+  border-radius: var(--neo-r-card);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-elevado);
+}
+
+.graph-head .seg {
+  height: var(--neo-h-busca);
+  box-sizing: border-box;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--neo-r-busca);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+.graph-head .seg button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--neo-texto-2);
+  box-shadow: none;
+}
+
+.graph-head .seg button.active {
+  background: var(--bg-neo);
+  color: var(--accent);
+  box-shadow: var(--neo-afundado);
+}
+
+/* ----- Editor: abas de arquivo; a ativa fica afundada ----- */
+
+.tabs {
+  background: var(--bg-neo);
+  border-bottom: none;
+  gap: 8px;
+  padding: 10px 10px;
+}
+
+.tabs .tab {
+  height: 32px;
+  border: none;
+  border-radius: var(--neo-r-campo);
+  background: var(--bg-neo);
+  color: var(--neo-texto-2);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+.tabs .tab.tab-active {
+  background: var(--bg-neo);
+  color: var(--neo-texto);
+  box-shadow: var(--neo-afundado);
+}
+
+/* ----- Foco pelo teclado (item 50): contorno de 2 px no acento, com 4 px de folga ----- */
+
+.sidebar-foot .icon-btn:focus-visible,
+.view-switch .seg button:focus-visible,
+.graph-head .seg button:focus-visible,
+.tabs .tab:focus-visible,
+.popover-choice:focus-visible {
+  outline: var(--neo-foco-largura) solid var(--accent);
+  outline-offset: var(--neo-foco-folga);
+}
