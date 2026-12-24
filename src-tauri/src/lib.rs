@@ -254,6 +254,173 @@ fn git_commit_files(hash: String, state: State<AppState>) -> Result<String, Stri
 /// Branch principal usada para contar os commits à frente.
 const MAIN_BRANCH: &str = "main";
 
+// ---------- Git: dados do painel (estruturados, só leitura) ----------
+
+/// Limite de refs lidas, para o painel continuar rápido em repositórios grandes.
+const MAX_BRANCHES: usize = 100;
+
+/// Uma branch local ou remota, com a distância até a main.
+#[derive(Debug, Serialize, PartialEq, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchInfo {
+    /// Nome curto: "feat/x" para local, "origin/feat/x" para remota.
+    pub name: String,
+    pub remote: bool,
+    /// Branch em que o projeto está agora.
+    pub current: bool,
+    /// Hash curto do commit da ponta.
+    pub tip: String,
+    /// Commits que a branch tem e a main não tem. None quando não existe main.
+    pub ahead: Option<u32>,
+    /// Commits que a main tem e a branch não tem.
+    pub behind: Option<u32>,
+}
+
+/// Linhas adicionadas e removidas de um arquivo, comparando uma branch local com a main.
+#[derive(Debug, Serialize, PartialEq, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchDiffFile {
+    pub branch: String,
+    pub path: String,
+    pub added: u32,
+    pub removed: u32,
+}
+
+#[derive(Debug, PartialEq)]
+struct RawRef {
+    name: String,
+    tip: String,
+    current: bool,
+    remote: bool,
+}
+
+/// Lê a saída de `git for-each-ref` no formato "refname hash marca-HEAD" (separados por espaço, que não existe em nome de ref).
+/// Ignora o ponteiro `origin/HEAD`, que não é uma branch de verdade.
+fn parse_refs(text: &str) -> Vec<RawRef> {
+    text.lines()
+        .filter_map(|line| {
+            let mut parts = line.split_whitespace();
+            let refname = parts.next()?;
+            let tip = parts.next()?.to_string();
+            let head = parts.next().unwrap_or("");
+            let (name, remote) = if let Some(n) = refname.strip_prefix("refs/heads/") {
+                (n, false)
+            } else if let Some(n) = refname.strip_prefix("refs/remotes/") {
+                if n.ends_with("/HEAD") {
+                    return None;
+                }
+                (n, true)
+            } else {
+                return None;
+            };
+            Some(RawRef { name: name.to_string(), tip, current: head == "*", remote })
+        })
+        .collect()
+}
+
+/// Lê "esquerda<TAB>direita" de `git rev-list --left-right --count main...ref`.
+/// A esquerda são os commits só da main (atrás) e a direita os commits só da branch (à frente).
+fn parse_left_right(text: &str) -> Option<(u32, u32)> {
+    let mut it = text.split_whitespace();
+    let left = it.next()?.parse().ok()?;
+    let right = it.next()?.parse().ok()?;
+    Some((left, right))
+}
+
+/// Lê `git diff --numstat`: adicionadas, removidas e caminho. Binário ("-") não tem linhas e fica de fora.
+fn parse_numstat(text: &str) -> Vec<(String, u32, u32)> {
+    text.lines()
+        .filter_map(|line| {
+            let mut p = line.splitn(3, '\t');
+            let added: u32 = p.next()?.parse().ok()?;
+            let removed: u32 = p.next()?.parse().ok()?;
+            let path = p.next()?;
+            Some((path.to_string(), added, removed))
+        })
+        .collect()
+}
+
+fn list_refs(root: &Path, patterns: &[&str]) -> Result<Vec<RawRef>, String> {
+    let mut cmd = Command::new("git");
+    cmd.arg("-C")
+        .arg(root)
+        .args(["for-each-ref", "--format=%(refname) %(objectname:short) %(HEAD)"])
+        .args(patterns);
+    Ok(parse_refs(&run_cmd(&mut cmd)?))
+}
+
+fn branch_info_at(root: &Path) -> Result<Vec<BranchInfo>, String> {
+    let refs = list_refs(root, &["refs/heads", "refs/remotes"])?;
+    let has_main = refs.iter().any(|r| !r.remote && r.name == MAIN_BRANCH);
+    let mut out = Vec::new();
+    for r in refs.into_iter().take(MAX_BRANCHES) {
+        let (ahead, behind) = if has_main {
+            let spec = format!("{MAIN_BRANCH}...{}", r.name);
+            let counts = run_cmd(Command::new("git").arg("-C").arg(root).args([
+                "rev-list",
+                "--left-right",
+                "--count",
+                spec.as_str(),
+            ]))
+            .ok()
+            .and_then(|c| parse_left_right(&c));
+            match counts {
+                Some((left, right)) => (Some(right), Some(left)),
+                None => (None, None),
+            }
+        } else {
+            (None, None)
+        };
+        out.push(BranchInfo {
+            name: r.name,
+            remote: r.remote,
+            current: r.current,
+            tip: r.tip,
+            ahead,
+            behind,
+        });
+    }
+    Ok(out)
+}
+
+fn branch_diffs_at(root: &Path) -> Result<Vec<BranchDiffFile>, String> {
+    let refs = list_refs(root, &["refs/heads"])?;
+    if !refs.iter().any(|r| r.name == MAIN_BRANCH) {
+        return Err("Sem branch main para comparar as outras branches.".to_string());
+    }
+    let mut out = Vec::new();
+    for r in refs
+        .into_iter()
+        .filter(|r| r.name != MAIN_BRANCH)
+        .take(MAX_BRANCHES)
+    {
+        let spec = format!("{MAIN_BRANCH}...{}", r.name);
+        let text = run_cmd(Command::new("git").arg("-C").arg(root).args([
+            "diff",
+            "--numstat",
+            "--no-renames",
+            "--no-color",
+            spec.as_str(),
+        ]))?;
+        for (path, added, removed) in parse_numstat(&text) {
+            out.push(BranchDiffFile { branch: r.name.clone(), path, added, removed });
+        }
+    }
+    Ok(out)
+}
+
+/// Branches locais e remotas, com commits à frente e atrás da main.
+#[tauri::command]
+fn git_branch_info(state: State<AppState>) -> Result<Vec<BranchInfo>, String> {
+    branch_info_at(&root_of(&state)?)
+}
+
+/// Arquivos que cada branch local muda em relação à main (merge-base), com linhas somadas e removidas.
+#[tauri::command]
+fn git_branch_diffs(state: State<AppState>) -> Result<Vec<BranchDiffFile>, String> {
+    branch_diffs_at(&root_of(&state)?)
+}
+
 /// Uma entrada de `git worktree list --porcelain`, antes de juntar o status.
 #[derive(Debug, PartialEq, Default)]
 struct RawWorktree {
@@ -723,6 +890,8 @@ pub fn run() {
             git_diff,
             git_graph,
             git_commit_files,
+            git_branch_info,
+            git_branch_diffs,
             git_worktrees,
             git_worktree_add,
             github_prs,
@@ -935,5 +1104,126 @@ worktree /repo.git\nbare\n";
         for ruim in ["", "-x", "--force", "a..b", "a//b", "/a", "a/", "a.", "a b", "a;rm", "$(id)", "a.lock", "é"] {
             assert!(!valid_branch(ruim), "deveria recusar {ruim:?}");
         }
+    }
+}
+
+#[cfg(test)]
+mod git_painel_tests {
+    use super::*;
+    use std::fs;
+    use std::path::PathBuf;
+
+    #[test]
+    fn parse_refs_separa_local_remota_e_ignora_origin_head() {
+        let text = "refs/heads/main a1b2c3d *\n\
+                    refs/heads/feat/x d4e5f6a\n\
+                    refs/remotes/origin/feat/x d4e5f6a\n\
+                    refs/remotes/origin/HEAD a1b2c3d\n";
+        let refs = parse_refs(text);
+        assert_eq!(refs.len(), 3);
+        assert_eq!(refs[0], RawRef { name: "main".into(), tip: "a1b2c3d".into(), current: true, remote: false });
+        assert_eq!(refs[1].name, "feat/x");
+        assert!(!refs[1].current && !refs[1].remote);
+        assert_eq!(refs[2].name, "origin/feat/x");
+        assert!(refs[2].remote);
+    }
+
+    #[test]
+    fn parse_left_right_le_atras_e_a_frente() {
+        // Esquerda = só na main (atrás); direita = só na branch (à frente).
+        assert_eq!(parse_left_right("2\t3\n"), Some((2, 3)));
+        assert_eq!(parse_left_right("0\t0"), Some((0, 0)));
+        assert_eq!(parse_left_right(""), None);
+        assert_eq!(parse_left_right("x\ty"), None);
+    }
+
+    #[test]
+    fn parse_numstat_conta_linhas_e_pula_binario() {
+        let text = "10\t0\tdocs/README.md\n8\t1\tserver.js\n-\t-\timagem.png\n";
+        assert_eq!(
+            parse_numstat(text),
+            vec![
+                ("docs/README.md".to_string(), 10, 0),
+                ("server.js".to_string(), 8, 1),
+            ]
+        );
+    }
+
+    fn git_ok(dir: &Path, args: &[&str]) {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=teste", "-c", "user.email=teste@exemplo.invalid"])
+            .args(["-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"])
+            .args(args)
+            .output()
+            .expect("git disponível no teste");
+        assert!(
+            out.status.success(),
+            "git {:?} falhou: {}",
+            args,
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    fn temp_repo(name: &str) -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("minicode-git-{name}-{}-{nanos}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let dir = dir.canonicalize().unwrap();
+        git_ok(&dir, &["init", "-q", "-b", "main"]);
+        dir
+    }
+
+    #[test]
+    fn painel_git_le_distancia_da_main_e_diferencas_de_cada_branch() {
+        let repo = temp_repo("painel");
+        fs::write(repo.join("a.txt"), "1\n2\n3\n").unwrap();
+        git_ok(&repo, &["add", "."]);
+        git_ok(&repo, &["commit", "-q", "-m", "inicial"]);
+
+        // feat/x: dois commits de diferença: a.txt ganha 2 linhas e b.txt é novo (1 linha).
+        git_ok(&repo, &["checkout", "-q", "-b", "feat/x"]);
+        fs::write(repo.join("a.txt"), "1\n2\n3\n4\n5\n").unwrap();
+        fs::write(repo.join("b.txt"), "novo\n").unwrap();
+        git_ok(&repo, &["add", "."]);
+        git_ok(&repo, &["commit", "-q", "-m", "feat"]);
+
+        // main segue em frente: feat/x fica 1 commit à frente e 1 atrás.
+        git_ok(&repo, &["checkout", "-q", "main"]);
+        fs::write(repo.join("c.txt"), "main\n").unwrap();
+        git_ok(&repo, &["add", "."]);
+        git_ok(&repo, &["commit", "-q", "-m", "main"]);
+
+        let info = branch_info_at(&repo).unwrap();
+        let main = info.iter().find(|b| b.name == "main").unwrap();
+        assert!(main.current && !main.remote);
+        assert_eq!((main.ahead, main.behind), (Some(0), Some(0)));
+        let feat = info.iter().find(|b| b.name == "feat/x").unwrap();
+        assert!(!feat.current);
+        assert_eq!((feat.ahead, feat.behind), (Some(1), Some(1)));
+        assert!(!feat.tip.is_empty());
+
+        let diffs = branch_diffs_at(&repo).unwrap();
+        assert!(diffs.iter().all(|d| d.branch == "feat/x"), "a main não aparece");
+        let a = diffs.iter().find(|d| d.path == "a.txt").unwrap();
+        assert_eq!((a.added, a.removed), (2, 0));
+        let b = diffs.iter().find(|d| d.path == "b.txt").unwrap();
+        assert_eq!((b.added, b.removed), (1, 0));
+        assert_eq!(diffs.len(), 2);
+
+        let _ = fs::remove_dir_all(&repo);
+    }
+
+    #[test]
+    fn diffs_recusa_repositorio_sem_main() {
+        let repo = temp_repo("sem-main");
+        git_ok(&repo, &["checkout", "-q", "--orphan", "outra"]);
+        let err = branch_diffs_at(&repo).unwrap_err();
+        assert!(err.contains("main"));
+        let _ = fs::remove_dir_all(&repo);
     }
 }

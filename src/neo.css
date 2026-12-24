@@ -53,4 +53,13 @@
   /* Texto sobre o acento (botão primário). */
   --on-accent: #17181e;
   --warning: #c9ccd4;
+
+  /* Cores das branches no painel Git (grafo, bolinhas e legenda). Só tons frios e neutros; fix/ em azul-petróleo. */
+  --branch-porta: #8ec5c9;
+  --branch-1: #b9bcc6;
+  --branch-2: #a8b4c4;
+  --branch-3: #9a9ca2;
+
+  /* Trilho apagado de anéis e barras de progresso (sobre o fundo neomórfico). */
+  --neo-trilho: #17181e;
 }

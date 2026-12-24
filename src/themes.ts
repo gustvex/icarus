@@ -78,7 +78,7 @@ const GRAFITE: Theme = {
     success: "#8fb39a", warning: "#c9ccd4", error: "#d09292", info: "#8fa9c6",
     keyword: "#b9b2d8", string: "#a9c2a0", number: "#8ec5c9", function: "#a8bfd6", type: "#9fc4c0", comment: "#868991",
     termBg: "#17181e", termFg: "#cfcfcf",
-    ansi0: "#2a2c33", ansi1: "#d09292", ansi2: "#8fb39a", ansi3: "#aaaaae",
+    ansi0: "#2a2c33", ansi1: "#d09292", ansi2: "#8fb39a", ansi3: "#c9ccd4",
     ansi4: "#8fa9c6", ansi5: "#b9b2d8", ansi6: "#9fc4c0", ansi7: "#cfcfcf",
     ansi8: "#868991", ansi9: "#e3b0b0", ansi10: "#b3cdbb", ansi11: "#cfcfcf",
     ansi12: "#b3c7dc", ansi13: "#cdc7e6", ansi14: "#bcdad6", ansi15: "#f8f7f7",
