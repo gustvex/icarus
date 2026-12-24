@@ -35,6 +35,8 @@ const PR_ROW = 30;
 const PR_OVERHEAD = 48;
 /** Largura do bloco de PRs (px). A lista de commits deixa esse espaço livre à direita. */
 const PR_BLOCK_W = 216;
+const PR_DETAIL_W = 300;
+const PR_DETAIL_H = 300;
 
 function parse(raw: string): Commit[] {
   return raw
@@ -504,9 +506,11 @@ export function BranchGraph({ root, version }: { root: string; version: number }
   const shownPrs = prs ? (prOpen ? prs.length : Math.min(prs.length, capacity)) : 0;
   const prBlockBottom = shownPrs > 0 ? 10 + PR_OVERHEAD + shownPrs * PR_ROW : 0;
 
-  // Detalhe de PR abre logo abaixo do bloco, no canto direito; detalhe de commit fica perto da linha.
+  // Detalhe de PR: 300 × 300 px logo abaixo do bloco, no canto direito (conforme a especificação).
+  // Altura fixa com rolagem interna, para o detalhe nunca invadir as linhas de baixo.
+  const prDetailTop = prBlockBottom + 8;
   const popStyle: CSSProperties = pickedPr
-    ? { left: "auto", right: 10, top: prBlockBottom + 8, width: 300 }
+    ? { left: "auto", right: 10, top: prDetailTop, width: PR_DETAIL_W, height: PR_DETAIL_H }
     : popPos
       ? { left: popPos.left, top: popPos.top }
       : { visibility: "hidden" };
@@ -532,7 +536,15 @@ export function BranchGraph({ root, version }: { root: string; version: number }
                 {commits.map((c, i) => {
                   const picked = c.hash === linkedHash;
                   // Linhas que ficam sob o bloco de PRs deixam essa faixa livre; as de baixo usam a largura toda.
-                  const underPrs = prBlockBottom > 0 && 4 + i * ROW < prBlockBottom;
+                  const top = 4 + i * ROW;
+                  const underPrs = prBlockBottom > 0 && top < prBlockBottom;
+                  // Com o detalhe de PR aberto, as linhas que cruzam a altura dele também deixam a faixa direita livre.
+                  const underDetail = pickedPr !== null && top + ROW > prDetailTop && top < prDetailTop + PR_DETAIL_H;
+                  const rightGap = underDetail
+                    ? Math.max(underPrs ? PR_BLOCK_W + 8 : 0, PR_DETAIL_W + 18)
+                    : underPrs
+                      ? PR_BLOCK_W + 8
+                      : 0;
                   // Cor da trilha do commit: pílulas e marca usam a mesma cor do nó no gráfico.
                   const tint = laneColor(laid.rows[i]?.col ?? 0);
                   return (
@@ -540,7 +552,7 @@ export function BranchGraph({ root, version }: { root: string; version: number }
                       key={c.hash}
                       id={`row-${c.hash}`}
                       className={`graph-row ${picked ? "picked" : ""}`}
-                      style={{ height: ROW, marginRight: underPrs ? PR_BLOCK_W + 8 : 0 }}
+                      style={{ height: ROW, marginRight: rightGap }}
                       title={c.hash}
                       onClick={(e) => selectCommit(c.hash, e.currentTarget)}
                     >
