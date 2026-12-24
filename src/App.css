@@ -1561,18 +1561,6 @@ button.primary:hover:not(:disabled) {
 
 /* ----- Barra de visões: ajustes e atalhos ----- */
 
-.bar-right {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.bar-right button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .icon-btn {
   display: grid;
   place-items: center;
@@ -1591,6 +1579,8 @@ button.primary:hover:not(:disabled) {
   margin-top: auto;
   display: flex;
   justify-content: center;
+  align-items: center;
+  gap: 6px;
   padding: 6px 0;
   border-top: 1px solid var(--glass-line);
 }

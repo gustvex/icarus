@@ -465,6 +465,23 @@ export default function App() {
   // Ajustes na base da barra lateral; na aba Grafo, que oculta a barra, na base da própria aba.
   const renderSettingsFoot = (extra: string) => (
     <div className={`sidebar-foot ${extra}`.trim()}>
+      <button
+        className="icon-btn"
+        onClick={() => setPalette(true)}
+        aria-label="Lista de comandos"
+        title={tooltip("Lista de comandos", SHORTCUTS.palette)}
+      >
+        <Icon name="command" />
+      </button>
+      <button
+        className="icon-btn"
+        onClick={requestTerminal}
+        disabled={!root}
+        aria-label="Novo terminal"
+        title={tooltip("Novo terminal", SHORTCUTS.newTerminal)}
+      >
+        <Icon name="plus" />
+      </button>
       <div className="settings-wrap" ref={settingsRef}>
         <button
           className="icon-btn"
@@ -589,16 +606,7 @@ export default function App() {
               ))}
             </div>
           </div>
-          <div className="view-bar glass">
-            <div className="bar-right">
-              <button onClick={() => setPalette(true)} title={tooltip("Lista de comandos", SHORTCUTS.palette)}>
-                <Icon name="command" /> Comandos
-              </button>
-              <button onClick={requestTerminal} disabled={!root} title={tooltip("Novo terminal", SHORTCUTS.newTerminal)}>
-                <Icon name="plus" /> Terminal
-              </button>
-            </div>
-          </div>
+          <div className="view-bar glass" />
 
           <div className="view-body">
             <div className={`view ${view === "editor" ? "" : "hidden"}`}>
