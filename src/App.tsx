@@ -5,11 +5,13 @@ import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import CodeMirror from "@uiw/react-codemirror";
 import { FileTree } from "./FileTree";
 import { SidePanel, type PanelTab } from "./SidePanel";
+import { PainelIcon } from "./PainelIcone";
 import { UsageRing } from "./UsagePanel";
 import { BranchGraph } from "./BranchGraph";
 import { TerminalLauncher, TerminalSurface, type TermInfo } from "./Terminals";
+import { formaPadrao } from "./Mascote";
 import { TerminalChooser } from "./TerminalChooser";
-import { effortName, isShell, loadChoice, modelName, saveChoice } from "./claudeOptions";
+import { SHELL_MODEL, effortName, isShell, loadChoice, modelName, saveChoice } from "./claudeOptions";
 import { forgetTerm } from "./terminalBus";
 import { languageFor } from "./languages";
 import { editorExtensions } from "./editorTheme";
@@ -21,6 +23,8 @@ import { Icon } from "./Icons";
 import { SHORTCUTS, isShortcut, tooltip, type CommandId } from "./commands";
 import { CommandPalette } from "./CommandPalette";
 import "./App.css";
+import "./Arquivos.css";
+import "./PainelDireito.css";
 
 type OpenFile = { path: string; name: string; content: string; saved: string };
 type View = "editor" | "terminals" | "graph";
@@ -45,6 +49,11 @@ const COL_RIGHT_MIN = 260;
 const CENTER_MIN = 320;
 const DIVIDER_PX = 6;
 
+// Barras laterais recolhíveis (design v3, telas 12 e 12b): recolhida fica com 48 px, só com ícones.
+const RAIL_PX = 48;
+const SIDEBAR_KEY = "minicode.sidebarCollapsed";
+const PANEL_KEY = "minicode.panelCollapsed";
+
 const readWidth = (key: string, fallback: number, min: number): number => {
   const n = parseInt(localStorage.getItem(key) ?? "", 10);
   return Number.isFinite(n) ? Math.max(n, min) : fallback;
@@ -52,6 +61,10 @@ const readWidth = (key: string, fallback: number, min: number): number => {
 
 // Id único de terminal (letras e números, aceito pelo backend).
 const makeTermId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/** Orquestrador: Claude Opus 5.6 com esforço Muito alto (xhigh), o mesmo do predefinido "Opus 5.6 · Muito alto". */
+const ORQUESTRADOR_MODEL = "claude-opus-5-6";
+const ORQUESTRADOR_EFFORT = "xhigh";
 
 /** Nome da branch atual, lido da primeira linha de `git status --branch` ("## main...origin/main"). */
 function parseBranch(raw: string): string | null {
@@ -67,6 +80,9 @@ function parseBranch(raw: string): string | null {
 function folderNameOf(path: string): string {
   return path.split("/").filter(Boolean).pop() ?? path;
 }
+
+/** Dica de um botão: balão próprio na barra recolhida; título nativo nos outros casos. */
+const dicaDe = (compacta: boolean, texto: string) => (compacta ? { "data-tip": texto } : { title: texto });
 
 export default function App() {
   const [root, setRoot] = useState<string | null>(null);
@@ -92,8 +108,11 @@ export default function App() {
   const [panelTab, setPanelTab] = useState<PanelTab>("git");
   const settingsRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
-  const [colLeft, setColLeft] = useState(() => readWidth(COL_LEFT_KEY, 240, COL_LEFT_MIN));
+  const [colLeft, setColLeft] = useState(() => readWidth(COL_LEFT_KEY, 280, COL_LEFT_MIN));
   const [colRight, setColRight] = useState(() => readWidth(COL_RIGHT_KEY, 340, COL_RIGHT_MIN));
+  // Barra de arquivos recolhida ou aberta; a última escolha fica salva.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
+  const [panelCollapsed, setPanelCollapsed] = useState(() => localStorage.getItem(PANEL_KEY) === "1");
 
   // Refs para usar o valor mais recente dentro de atalhos e eventos.
   const filesRef = useRef(files);
@@ -200,12 +219,14 @@ export default function App() {
   // ----- Terminais -----
 
   // Abre um terminal ao lado do editor, com o modelo e o esforço dados.
-  const openTerminal = useCallback(async (model: string, effort: string) => {
+  const openTerminal = useCallback(async (model: string, effort: string, papel?: "orquestrador") => {
     const id = makeTermId();
+    const forma = papel ? formaPadrao("orquestrador") : formaPadrao(isShell(model) ? "shell" : "claude");
     try {
       await invoke("term_open", { id, model, effort });
-      setTerms((prev) => [...prev, { id, model, effort, ended: false }]);
-      setActiveTermId(id);
+      setTerms((prev) => [...prev, { id, model, effort, ended: false, forma, papel }]);
+      // O terminal novo entra como aba em segundo plano; a tela só muda quando o usuário clica nela.
+      setActiveTermId((cur) => cur ?? id);
       setView("terminals");
       setStatus(
         isShell(model) ? "Terminal comum aberto." : `Terminal aberto com Claude ${modelName(model)} · ${effortName(effort)}.`,
@@ -295,7 +316,7 @@ export default function App() {
       setActiveTermId((cur) => (cur === term.id ? null : cur));
       return;
     }
-    setTerms((prev) => prev.map((t) => (t.id === term.id ? { id: newId, model, effort, ended: false } : t)));
+    setTerms((prev) => prev.map((t) => (t.id === term.id ? { ...t, id: newId, model, effort, ended: false } : t)));
     setActiveTermId((cur) => (cur === term.id ? newId : cur));
     setStatus(`Terminal reaberto com Claude ${modelName(model)} · ${effortName(effort)}.`);
   };
@@ -362,6 +383,27 @@ export default function App() {
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+  };
+
+  // Recolhe ou abre a barra de arquivos e guarda a escolha.
+  const toggleSidebar = () => {
+    const next = !sidebarCollapsed;
+    setSidebarCollapsed(next);
+    localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0");
+  };
+
+  // Recolhe ou abre o painel Git e Claude e guarda a escolha.
+  const togglePanel = () => {
+    const next = !panelCollapsed;
+    setPanelCollapsed(next);
+    localStorage.setItem(PANEL_KEY, next ? "1" : "0");
+  };
+
+  // Clicar num ícone da faixa recolhida abre o painel já na aba escolhida.
+  const abrirAbaDoPainel = (tab: PanelTab) => {
+    setPanelTab(tab);
+    setPanelCollapsed(false);
+    localStorage.setItem(PANEL_KEY, "0");
   };
 
   // Executa um comando da lista (também usado pelo painel de comandos).
@@ -480,14 +522,14 @@ export default function App() {
     };
   }, []);
 
-  // Ajustes na base da barra lateral; na tela cheia do Grafo, que oculta a barra, na base da própria aba.
-  const renderSettingsFoot = (extra: string) => (
-    <div className={`sidebar-foot ${extra}`.trim()}>
+  // Ajustes na base da barra lateral; em tela cheia do Grafo, que oculta a barra, na base da própria aba.
+  const renderSettingsFoot = (extra: string, compacta = false) => (
+    <div className={`sidebar-foot ${extra}${compacta ? " compact" : ""}`.trim()}>
       <button
         className="icon-btn"
         onClick={() => setPalette(true)}
         aria-label="Lista de comandos"
-        title={tooltip("Lista de comandos", SHORTCUTS.palette)}
+        {...dicaDe(compacta, tooltip("Lista de comandos", SHORTCUTS.palette))}
       >
         <Icon name="command" />
       </button>
@@ -496,7 +538,7 @@ export default function App() {
         onClick={requestTerminal}
         disabled={!root}
         aria-label="Novo terminal"
-        title={tooltip("Novo terminal", SHORTCUTS.newTerminal)}
+        {...dicaDe(compacta, tooltip("Novo terminal", SHORTCUTS.newTerminal))}
       >
         <Icon name="plus" />
       </button>
@@ -506,7 +548,7 @@ export default function App() {
           onClick={() => setSettingsOpen((v) => !v)}
           aria-label="Ajustes"
           aria-expanded={settingsOpen}
-          title={tooltip("Ajustes")}
+          {...dicaDe(compacta, tooltip("Ajustes"))}
         >
           <Icon name="gear" />
         </button>
@@ -546,6 +588,12 @@ export default function App() {
     </div>
   );
 
+  // Largura da coluna esquerda: 48 px recolhida (sem divisória arrastável), senão a largura escolhida.
+  const leftPx = sidebarCollapsed ? RAIL_PX : colLeft;
+  const splitLeftPx = sidebarCollapsed ? 0 : DIVIDER_PX;
+  const rightPx = panelCollapsed ? RAIL_PX : colRight;
+  const splitRightPx = panelCollapsed ? 0 : DIVIDER_PX;
+
   return (
     <div className="app">
       <header className="topbar glass">
@@ -578,28 +626,41 @@ export default function App() {
           gridTemplateColumns:
             fullGraph
               ? "minmax(0, 1fr)"
-              : `${colLeft}px ${DIVIDER_PX}px minmax(${CENTER_MIN}px, 1fr) ${DIVIDER_PX}px ${colRight}px`,
+              : `${leftPx}px ${splitLeftPx}px minmax(${CENTER_MIN}px, 1fr) ${splitRightPx}px ${rightPx}px`,
         }}
       >
-        <aside className="sidebar glass">
-          <div className="files-pane">
-            <div className="pane-title">Arquivos</div>
-            {root ? (
-              <FileTree
-                root={root}
-                version={treeVersion}
-                activePath={activePath}
-                onOpenFile={openFile}
-              />
-            ) : (
-              <p className="muted">Abra uma pasta para ver os arquivos.</p>
-            )}
+        <aside className={`sidebar glass${sidebarCollapsed ? " collapsed" : ""}`}>
+          <div className="sidebar-top">
+            {!sidebarCollapsed && <div className="pane-title">Arquivos</div>}
+            <button
+              className="icon-btn sidebar-toggle"
+              onClick={toggleSidebar}
+              aria-label={sidebarCollapsed ? "Abrir barra de arquivos" : "Minimizar barra de arquivos"}
+              aria-expanded={!sidebarCollapsed}
+              {...dicaDe(sidebarCollapsed, sidebarCollapsed ? "Abrir barra de arquivos" : "Minimizar barra de arquivos")}
+            >
+              <PainelIcon />
+            </button>
           </div>
-          {renderSettingsFoot("")}
+          {!sidebarCollapsed && (
+            <div className="files-pane">
+              {root ? (
+                <FileTree
+                  root={root}
+                  version={treeVersion}
+                  activePath={activePath}
+                  onOpenFile={openFile}
+                />
+              ) : (
+                <p className="muted">Abra uma pasta para ver os arquivos.</p>
+              )}
+            </div>
+          )}
+          {renderSettingsFoot("", sidebarCollapsed)}
         </aside>
 
         <div
-          className="col-split"
+          className={`col-split${sidebarCollapsed ? " col-split-off" : ""}`}
           role="separator"
           aria-orientation="vertical"
           aria-label="Redimensionar coluna da esquerda"
@@ -681,6 +742,8 @@ export default function App() {
                 onClose={closeTerminal}
                 onChangeModel={changeModel}
                 onChangeEffort={changeEffort}
+                onOpenOrquestrador={() => openTerminal(ORQUESTRADOR_MODEL, ORQUESTRADOR_EFFORT, "orquestrador")}
+                onOpenSimples={() => openTerminal(SHELL_MODEL, "")}
               />
             </div>
 
@@ -704,7 +767,7 @@ export default function App() {
         </main>
 
         <div
-          className="col-split"
+          className={`col-split${panelCollapsed ? " col-split-off" : ""}`}
           role="separator"
           aria-orientation="vertical"
           aria-label="Redimensionar coluna da direita"
@@ -718,6 +781,9 @@ export default function App() {
           onStatus={setStatus}
           tab={panelTab}
           onTab={setPanelTab}
+          recolhido={panelCollapsed}
+          onRecolher={togglePanel}
+          onAbrirAba={abrirAbaDoPainel}
         />
       </div>
 

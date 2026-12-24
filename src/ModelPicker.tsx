@@ -95,7 +95,7 @@ export function ModelPicker({ model, effort, onModel, onEffort }: Props) {
         createPortal(
           <div
             ref={popRef}
-            className="model-pop glass"
+            className="model-pop"
             role="dialog"
             aria-label="Modelo e esforço"
             style={{ top: pos.top, right: pos.right }}
