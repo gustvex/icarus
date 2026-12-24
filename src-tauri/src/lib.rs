@@ -10,6 +10,8 @@ use std::process::Command;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, State};
 
+mod usage;
+
 /// Pastas e arquivos que nunca aparecem na árvore nem disparam atualização.
 const IGNORED: &[&str] = &[".git", "node_modules", "target", "dist", ".DS_Store"];
 /// Limite para abrir um arquivo no editor (evita travar com arquivos enormes).
@@ -303,13 +305,14 @@ fn status_dir() -> Result<PathBuf, String> {
 }
 
 /// Cria um script que salva o JSON de status do Claude Code (inclui o uso do plano).
+/// Só grava quando o JSON traz rate_limits (ver usage.rs).
 /// Vale só para os terminais que o app abre, via `--settings`; a configuração global não muda.
 fn ensure_statusline() -> Result<PathBuf, String> {
     let dir = status_dir()?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let script = dir.join("statusline.sh");
-    let usage = dir.join("claude-usage.json");
-    fs::write(&script, format!("#!/bin/sh\ncat > '{}'\n", usage.display())).map_err(|e| e.to_string())?;
+    let usage = dir.join(usage::USAGE_FILE);
+    fs::write(&script, usage::statusline_script(&usage)).map_err(|e| e.to_string())?;
     use std::os::unix::fs::PermissionsExt;
     fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
     let settings = dir.join("claude-settings.json");
@@ -326,8 +329,41 @@ fn ensure_statusline() -> Result<PathBuf, String> {
 fn claude_usage() -> String {
     status_dir()
         .ok()
-        .and_then(|d| fs::read_to_string(d.join("claude-usage.json")).ok())
+        .and_then(|d| fs::read_to_string(d.join(usage::USAGE_FILE)).ok())
         .unwrap_or_default()
+}
+
+/// Histórico de amostras (uma linha JSON por amostra, as mais recentes).
+#[tauri::command]
+fn claude_usage_history() -> String {
+    status_dir()
+        .map(|d| usage::read_history(&d.join(usage::HISTORY_FILE)))
+        .unwrap_or_default()
+}
+
+/// Uma leitura do arquivo de uso; grava amostra no histórico se a medição for nova.
+fn sample_usage_once() -> Option<()> {
+    let dir = status_dir().ok()?;
+    let file = dir.join(usage::USAGE_FILE);
+    let json = fs::read_to_string(&file).ok()?;
+    let at = fs::metadata(&file)
+        .ok()?
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs();
+    let sample = usage::sample_from(&json, at)?;
+    usage::append_sample(&dir.join(usage::HISTORY_FILE), &sample).ok()?;
+    Some(())
+}
+
+/// Amostrador em segundo plano: confere o arquivo de uso a cada 15 s enquanto o app roda.
+fn start_usage_sampler() {
+    std::thread::spawn(|| loop {
+        let _ = sample_usage_once();
+        std::thread::sleep(std::time::Duration::from_secs(15));
+    });
 }
 
 #[tauri::command]
@@ -444,6 +480,10 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(AppState::default())
+        .setup(|_app| {
+            start_usage_sampler();
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             open_workspace,
             startup_folder,
@@ -463,6 +503,7 @@ pub fn run() {
             term_resize,
             term_close,
             claude_usage,
+            claude_usage_history,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
