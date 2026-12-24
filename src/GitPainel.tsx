@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { buildLayout, corDaBranch, parseGraph, tempoRelativo } from "./gitGrafo";
+import { buildLayout, corDaBranch, parseGraph } from "./gitGrafo";
+import { ArvoreGit } from "./ArvoreGit";
 import { DesignIcon } from "./DesignIcon";
 import { Botao, Campo, Cartao, Dica, ItemLista, Lista, MenuSegmentado, TextoCortavel, type ItemMenu } from "./ui";
 import "./GitPainel.css";
@@ -341,66 +342,14 @@ function BranchesView({ lista }: { lista: BranchInfo[] }) {
   );
 }
 
-const LINHA_H = 44;
-const LANE_W = 14;
-const MARGEM = 10;
-
 function HistoryView({ texto }: { texto: string }) {
   const commits = useMemo(() => parseGraph(texto).slice(0, 40), [texto]);
   const layout = useMemo(() => buildLayout(commits), [commits]);
-  const agora = Date.now();
-  const largura = MARGEM * 2 + layout.lanes * LANE_W;
-  const altura = commits.length * LINHA_H;
-  const x = (lane: number) => MARGEM + lane * LANE_W + LANE_W / 2;
-  const y = (row: number) => row * LINHA_H + LINHA_H / 2;
 
   return (
     <>
       <Cartao className="gp-historico">
-        <div className="gp-historico-corpo">
-          <svg width={largura} height={altura} className="gp-grafo" aria-hidden="true">
-            {layout.edges.map((e, i) => {
-              const x1 = x(e.fromLane);
-              const y1 = y(e.fromRow);
-              const x2 = x(e.toLane);
-              const y2 = y(e.toRow);
-              const meio = (y1 + y2) / 2;
-              return (
-                <path
-                  key={i}
-                  d={`M ${x1} ${y1} C ${x1} ${meio}, ${x2} ${meio}, ${x2} ${y2}`}
-                  fill="none"
-                  stroke={e.color}
-                  strokeWidth={e.main ? 3 : 2}
-                  strokeLinecap="round"
-                />
-              );
-            })}
-            {layout.rows.map((r) => (
-              <circle
-                key={r.commit.hash}
-                cx={x(r.lane)}
-                cy={y(r.row)}
-                r={r.row === 0 ? 6 : 4.5}
-                fill={r.color}
-              />
-            ))}
-          </svg>
-          <ol className="gp-commits">
-            {layout.rows.map((r) => (
-              <li key={r.commit.hash} style={{ height: LINHA_H }}>
-                <TextoCortavel texto={r.commit.subject} className="gp-msg" />
-                {/* Em coluna estreita o código do commit sai da linha e fica só na dica. */}
-                <Dica texto={`${r.commit.short} · ${r.commit.author} · ${tempoRelativo(r.commit.date, agora)}`} bloco>
-                  <span className="ui-corte gp-meta">
-                    <span className="gp-hash">{r.commit.short} · </span>
-                    {r.commit.author} · {tempoRelativo(r.commit.date, agora)}
-                  </span>
-                </Dica>
-              </li>
-            ))}
-          </ol>
-        </div>
+        <ArvoreGit layout={layout} />
       </Cartao>
 
       <h3 className="gp-titulo">Cores por branch</h3>

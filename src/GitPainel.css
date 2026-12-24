@@ -166,48 +166,10 @@
   box-shadow: var(--neo-elevado-pequeno);
 }
 
-/* Histórico: grafo à esquerda, texto à direita. */
+/* Histórico: o cartão da árvore (o desenho está em ArvoreGit). */
 .ui-cartao.gp-historico {
   padding: 10px 0;
 }
-.gp-historico-corpo {
-  display: flex;
-  align-items: flex-start;
-  overflow-x: auto;
-}
-.gp-grafo {
-  flex: 0 0 auto;
-  display: block;
-}
-.gp-commits {
-  list-style: none;
-  margin: 0;
-  padding: 0 10px 0 4px;
-  min-width: 0;
-  flex: 1;
-  container-type: inline-size;
-}
-@container (max-width: 219px) {
-  .gp-hash {
-    display: none;
-  }
-}
-.gp-commits li {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  min-width: 0;
-}
-.gp-msg {
-  font-size: var(--ui-texto);
-  color: var(--neo-texto);
-}
-.gp-meta {
-  font-size: var(--ui-texto-p);
-  color: var(--neo-texto-2);
-}
-
 /* Diff. */
 .gp-totais {
   display: flex;
