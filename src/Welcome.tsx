@@ -1,5 +1,6 @@
 import { IcarusMark } from "./Brand";
-import { SHORTCUTS, tooltip } from "./commands";
+import { SHORTCUTS } from "./commands";
+import { Botao } from "./ui";
 
 type Props = {
   onOpenFolder: () => void;
@@ -14,18 +15,15 @@ export function Welcome({ onOpenFolder, onOpenPalette }: Props) {
       <h1>Comece seu voo.</h1>
       <p className="welcome-sub">Abra uma pasta e escreva o próximo projeto, sem distrações.</p>
       <div className="welcome-actions">
-        <button className="primary" onClick={onOpenFolder} title={tooltip("Abrir pasta")}>
+        <Botao variante="primario" tamanho="g" onClick={onOpenFolder}>
           Abrir pasta
-        </button>
-        <button
-          disabled
-          title="Abra uma pasta primeiro: o terminal começa dentro dela"
-        >
+        </Botao>
+        <Botao tamanho="g" desativado dica="Abra uma pasta primeiro: o terminal começa dentro dela">
           Novo terminal
-        </button>
-        <button onClick={onOpenPalette} title={tooltip("Lista de comandos", SHORTCUTS.palette)}>
+        </Botao>
+        <Botao tamanho="g" onClick={onOpenPalette}>
           Comandos <kbd>{SHORTCUTS.palette}</kbd>
-        </button>
+        </Botao>
       </div>
     </section>
   );

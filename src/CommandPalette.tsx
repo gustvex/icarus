@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { COMMAND_GROUPS, type Command, type CommandGroup, type CommandId } from "./commands";
-import { DesignIcon } from "./DesignIcon";
+import { Botao, Campo, Modal } from "./ui";
 
 // Tira acento e caixa para a busca: "saudacao" acha "Saudação".
 function semAcento(s: string): string {
@@ -44,10 +44,7 @@ export function CommandPalette({
   }, [sel]);
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      onClose();
-    } else if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown") {
       e.preventDefault();
       setSel((i) => Math.min(i + 1, plano.length - 1));
     } else if (e.key === "ArrowUp") {
@@ -61,19 +58,19 @@ export function CommandPalette({
   };
 
   return (
-    <div className="scrim palette-scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal palette" role="dialog" aria-label="Lista de comandos" onKeyDown={onKey}>
-        <div className="palette-search">
-          <DesignIcon name="buscar" size={16} className="palette-search-icon" />
-          <input
-            autoFocus
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-            placeholder="Digite um comando…"
-            aria-label="Buscar comando"
-            spellCheck={false}
-          />
-        </div>
+    <Modal aberto titulo="Comandos" largura="g" onFechar={onClose}>
+      <div className="palette" onKeyDown={onKey}>
+        <Campo
+          rotulo="Buscar comando"
+          rotuloOculto
+          busca
+          data-autofocus
+          autoFocus
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder="Digite um comando…"
+          spellCheck={false}
+        />
 
         <div className="palette-list" role="listbox" aria-label="Comandos" ref={listRef}>
           {groups.map((g) => (
@@ -83,18 +80,20 @@ export function CommandPalette({
                 const i = plano.indexOf(c);
                 const ativo = i === sel;
                 return (
-                  <button
+                  <Botao
                     key={c.id}
-                    type="button"
+                    variante="fantasma"
+                    bloco
                     role="option"
                     aria-selected={ativo}
-                    className={`palette-item${ativo ? " active" : ""}`}
+                    className={`palette-item${ativo ? " ui-ativo" : ""}`}
                     onMouseEnter={() => setSel(i)}
+                    onFocus={() => setSel(i)}
                     onClick={() => onRun(c.id)}
                   >
                     <span>{c.label}</span>
                     {c.shortcut && <kbd>{rotuloAtalho(c.shortcut)}</kbd>}
-                  </button>
+                  </Botao>
                 );
               })}
             </div>
@@ -102,8 +101,8 @@ export function CommandPalette({
           {plano.length === 0 && <p className="palette-empty">Nenhum comando com “{busca}”.</p>}
         </div>
 
-        <div className="palette-foot">↑↓ navegar · Enter executar · Esc fechar</div>
+        <p className="ui-nota palette-foot">↑↓ navegar · Enter executar · Esc fechar</p>
       </div>
-    </div>
+    </Modal>
   );
 }

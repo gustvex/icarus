@@ -2,6 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { invoke } from "@tauri-apps/api/core";
 import { PR_ESTADO, PrCorner, PrDetails, prEstado, type Pr } from "./PrPanel";
 import { WorktreesView } from "./WorktreesView";
+import { DesignIcon } from "./DesignIcon";
+import { Icon } from "./Icons";
+import { Botao, BotaoIcone, Dica, MenuSegmentado, TextoCortavel } from "./ui";
 import { useThemeState, type ThemeColors, type TokenKey } from "./themes";
 
 // Grafo estilo B (sprint 4, itens 5 a 9). A main fica no centro, em âmbar, com as mensagens à
@@ -43,11 +46,16 @@ type Graph = {
 };
 
 const ROW = 50;
-/** Coluna de texto à esquerda (alinhada à direita) e espaço até a linha da main. */
-const LABEL_W = 360;
+/** Espaço entre o texto da esquerda e a linha da main. */
 const GRAPH_PAD = 30;
-/** Distância horizontal entre a main e cada braço. */
+/** Distância entre a main e cada braço: a ideal e a menor, usada quando falta largura. */
 const LANE_STEP = 44;
+const MIN_STEP = 20;
+/** Menores larguras da coluna de texto e das pílulas antes de o desenho rolar para o lado. */
+const MIN_LABEL = 150;
+const MIN_PILL = 130;
+const MIN_HASH = 220; // abaixo disto o hash sai da linha e fica na Dica e no detalhe
+const EDGE = 8;
 const NODE_R = 6; // nó de 12 px
 // Acento neutro (var(--accent)), sem âmbar. Em SVG vai por style: atributo como stroke não lê var().
 const MAIN_COLOR = "var(--accent)";
@@ -61,13 +69,15 @@ const PR_ROW = 30;
 const PR_OVERHEAD = 48;
 const PR_DETAIL_W = 300;
 const PR_DETAIL_H = 220;
-// Pílula no fim do braço: largura máxima e folga à esquerda dela (ver `.bg-pill` em App.css).
-const PILL_MAX_W = 240;
+// Folga à esquerda da pílula no fim do braço.
 const PILL_OFFSET = 16;
-// Coluna da direita (bloco de PRs e detalhe) que o grafo evita quando o espaço é curto.
+// Largura ocupada à direita pelo bloco de PRs e pelo detalhe do PR.
+const CORNER_W = 236;
 const RIGHT_COL_W = PR_DETAIL_W + 24;
 
-const laneX = (lane: number) => LABEL_W + GRAPH_PAD + lane * LANE_STEP;
+/** Onde cada faixa fica: a main em `mainX`, os braços a cada `step`. */
+type Geo = { mainX: number; step: number };
+const laneX = (geo: Geo, lane: number) => geo.mainX + lane * geo.step;
 const rowY = (row: number) => row * ROW + ROW / 2;
 
 function parse(raw: string): Commit[] {
@@ -134,6 +144,69 @@ function quandoAbsoluto(iso: string): string {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return iso;
   return new Date(t).toLocaleString("pt-BR", { dateStyle: "medium", timeStyle: "short" });
+}
+
+let medidor: CanvasRenderingContext2D | null = null;
+function textW(text: string, font: string): number {
+  medidor ??= document.createElement("canvas").getContext("2d");
+  if (!medidor) return text.length * 7;
+  medidor.font = font;
+  return medidor.measureText(text).width;
+}
+
+/** Largura que o texto de cada linha e cada pílula pedem para aparecer inteiros. */
+function measureGraph(graph: Graph) {
+  const sans = getComputedStyle(document.body).fontFamily;
+  const mono = "ui-monospace, Menlo, monospace";
+  let label = MIN_LABEL;
+  for (const c of graph.shown) {
+    let w = textW(c.subject, `13px ${sans}`) + 6 + textW(c.hash.slice(0, 7), `12px ${mono}`) + 12;
+    for (const p of pillsOf(c.refs)) {
+      w += textW(p.label, `${p.kind === "head" ? 600 : 400} 12px ${sans}`) + 16 + (p.both ? 10 : 0) + 6;
+    }
+    label = Math.max(label, Math.ceil(w));
+  }
+  const pills = new Map<number, number>();
+  for (const { pr, lane } of graph.arms) {
+    const w =
+      textW(`#${pr.number}`, `600 12px ${sans}`) +
+      textW(pr.title, `12px ${sans}`) +
+      textW(PR_ESTADO[prEstado(pr)].texto, `12px ${sans}`) +
+      38;
+    pills.set(lane, Math.ceil(w));
+  }
+  return { label, pills };
+}
+
+/**
+ * Reparte a largura entre as mensagens (à esquerda) e as pílulas (à direita), usando todo o espaço
+ * antes de cortar qualquer texto. Com folga, a main fica no centro.
+ */
+function layoutOf(width: number, lanes: number, need: ReturnType<typeof measureGraph>) {
+  let step = LANE_STEP;
+  const fixo = MIN_LABEL + GRAPH_PAD + PILL_OFFSET + MIN_PILL + EDGE;
+  if (lanes > 0 && fixo + lanes * LANE_STEP > width) step = Math.max(MIN_STEP, Math.floor((width - fixo) / lanes));
+
+  const total = width - GRAPH_PAD - EDGE;
+  let right = 40;
+  need.pills.forEach((w, lane) => (right = Math.max(right, lane * step + PILL_OFFSET + w)));
+
+  let labelW: number;
+  if (need.label + right <= total) labelW = Math.min(Math.max(width / 2 - GRAPH_PAD, need.label), total - right);
+  else if (right <= total / 2) labelW = total - right;
+  else if (need.label <= total / 2) labelW = need.label;
+  else labelW = total / 2;
+  // As pílulas guardam o mínimo delas: a coluna de mensagens não pode empurrá-las para fora.
+  const teto = width - GRAPH_PAD - lanes * step - PILL_OFFSET - MIN_PILL - EDGE;
+  labelW = Math.max(MIN_LABEL, Math.floor(Math.min(labelW, teto)));
+
+  const geo: Geo = { mainX: labelW + GRAPH_PAD, step };
+  const pillMax = (lane: number) => Math.max(MIN_PILL, width - laneX(geo, lane) - PILL_OFFSET - EDGE);
+  let rightEdge = geo.mainX + 20;
+  need.pills.forEach((w, lane) => {
+    rightEdge = Math.max(rightEdge, laneX(geo, lane) + PILL_OFFSET + Math.min(w, pillMax(lane)));
+  });
+  return { geo, labelW, pillMax, rightEdge, canvasW: Math.max(width, rightEdge + EDGE) };
 }
 
 /** Posiciona o painel flutuante junto do item clicado, sem sair da área do gráfico. */
@@ -212,13 +285,16 @@ function GraphLines({
   graph,
   colors,
   selected,
+  geo,
+  width,
 }: {
   graph: Graph;
   colors: ThemeColors;
   selected: number | null;
+  geo: Geo;
+  width: number;
 }) {
   const armColor = (lane: number) => colors[`lane${lane % 6}` as TokenKey];
-  const width = laneX(graph.arms.length) + 40;
   const height = graph.shown.length * ROW;
   const items: ReactElement[] = [];
 
@@ -227,9 +303,9 @@ function GraphLines({
     items.push(
       <line
         key="main-line"
-        x1={laneX(0)}
+        x1={laneX(geo, 0)}
         y1={rowY(graph.mainTop)}
-        x2={laneX(0)}
+        x2={laneX(geo, 0)}
         y2={rowY(graph.mainBottom)}
         style={{ stroke: MAIN_COLOR }}
         strokeWidth={MAIN_W}
@@ -244,7 +320,7 @@ function GraphLines({
     if (tipRow === undefined) return;
     const rows = arm.hashes.map((h) => graph.rowOf.get(h)).filter((r): r is number => r !== undefined);
     const forkRow = arm.forkHash ? graph.rowOf.get(arm.forkHash) : undefined;
-    const x = laneX(arm.lane);
+    const x = laneX(geo, arm.lane);
     const isSel = selected === arm.pr.number;
     const dim = selected !== null && !isSel;
     const lowest = rows.length ? Math.max(...rows) : tipRow;
@@ -254,12 +330,12 @@ function GraphLines({
     if (forkRow !== undefined) {
       const yF = rowY(forkRow);
       const yT = rowY(tipRow);
-      const r = Math.min(CORNER_R, Math.abs(yF - yT), x - laneX(0));
+      const r = Math.min(CORNER_R, Math.abs(yF - yT), x - laneX(geo, 0));
       if (r > 0) {
         const s = Math.sign(yT - yF);
-        d = `M ${laneX(0)} ${yF} L ${x - r} ${yF} Q ${x} ${yF} ${x} ${yF + s * r} L ${x} ${yT}`;
+        d = `M ${laneX(geo, 0)} ${yF} L ${x - r} ${yF} Q ${x} ${yF} ${x} ${yF + s * r} L ${x} ${yT}`;
       } else {
-        d = `M ${laneX(0)} ${yF} L ${x} ${yF} L ${x} ${yT}`;
+        d = `M ${laneX(geo, 0)} ${yF} L ${x} ${yF} L ${x} ${yT}`;
       }
     } else {
       d = rows.length
@@ -272,11 +348,11 @@ function GraphLines({
     if (mergeRow !== undefined && mergeRow < tipRow) {
       const yM = rowY(mergeRow);
       const yT = rowY(tipRow);
-      const r = Math.min(CORNER_R, yT - yM, x - laneX(0));
+      const r = Math.min(CORNER_R, yT - yM, x - laneX(geo, 0));
       back =
         r > 0
-          ? `M ${x} ${yT} L ${x} ${yM + r} Q ${x} ${yM} ${x - r} ${yM} L ${laneX(0)} ${yM}`
-          : `M ${x} ${yT} L ${x} ${yM} L ${laneX(0)} ${yM}`;
+          ? `M ${x} ${yT} L ${x} ${yM + r} Q ${x} ${yM} ${x - r} ${yM} L ${laneX(geo, 0)} ${yM}`
+          : `M ${x} ${yT} L ${x} ${yM} L ${laneX(geo, 0)} ${yM}`;
     }
     if (!d && !back) return;
     items.push(
@@ -321,7 +397,7 @@ function GraphLines({
     items.push(
       <circle
         key={`main-node-${c.hash}`}
-        cx={laneX(0)}
+        cx={laneX(geo, 0)}
         cy={rowY(i)}
         r={NODE_R}
         style={{ fill: MAIN_COLOR }}
@@ -406,7 +482,9 @@ function CommitDetails({ commit }: { commit: Commit }) {
         {files?.map((f, i) => (
           <li key={`${f.path}-${i}`}>
             <span className={`file-status s-${f.status}`}>{f.status}</span>
-            <span className="file-path">{f.path}</span>
+            <span className="file-path">
+              <TextoCortavel texto={f.path} />
+            </span>
           </li>
         ))}
       </ul>
@@ -438,6 +516,8 @@ export function BranchGraph({
   const [prOpen, setPrOpen] = useState(false);
   const [stageH, setStageH] = useState(0);
   const [stageW, setStageW] = useState(0);
+  // Largura útil da área que rola (sem a barra de rolagem).
+  const [viewW, setViewW] = useState(0);
   // Grafo de commits ou lista de worktrees (mesma aba, chave no topo).
   const [sub, setSub] = useState<"grafo" | "worktrees">("grafo");
   // Onde o usuário clicou num commit (em relação ao gráfico) e onde o painel foi posto.
@@ -496,13 +576,16 @@ export function BranchGraph({
   useEffect(() => {
     const el = stageEl;
     if (!el) return;
+    const scroll = el.querySelector<HTMLElement>(".graph-scroll");
     const measure = () => {
       setStageH(el.clientHeight);
       setStageW(el.clientWidth);
+      setViewW(scroll?.clientWidth ?? el.clientWidth);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
+    if (scroll) observer.observe(scroll);
     return () => observer.disconnect();
   }, [stageEl]);
 
@@ -582,15 +665,13 @@ export function BranchGraph({
 
   const capacity = Math.max(1, Math.floor((stageH - PR_OVERHEAD) / PR_ROW));
 
-  // Escala do desenho: o grafo cabe na largura do centro, sem rolagem horizontal. Com espaço de
-  // sobra fica em 1; com pouco espaço, reduz texto, faixas e pílulas juntos, sem cortar nada.
-  const armsRightNatural = graph.arms.length > 0 ? laneX(graph.arms.length) + PILL_OFFSET + PILL_MAX_W : 0;
-  const naturalW = Math.max(laneX(0) + 40, armsRightNatural);
-  const fitScale = stageW > 0 ? Math.min(1, stageW / naturalW) : 1;
-  // Reserva de faixa para os blocos do canto: medida em px reais na tela, não no desenho original.
-  const armsRight = armsRightNatural * fitScale;
-  const sideCrowded = armsRight > stageW - RIGHT_COL_W;
-  const topBandH = sideCrowded ? prBandH : 0;
+  // Distribuição da largura. A decisão sobre os blocos do canto usa a largura do palco, sem a barra
+  // de rolagem, para uma não ficar ligando e desligando a outra.
+  const need = useMemo(() => measureGraph(graph), [graph]);
+  const layout = layoutOf(viewW || 720, graph.arms.length, need);
+  const rightEdge = layoutOf(stageW || 720, graph.arms.length, need).rightEdge;
+  const topBandH = rightEdge > stageW - CORNER_W ? prBandH : 0;
+  const sideCrowded = rightEdge > stageW - RIGHT_COL_W;
 
   // Detalhe de PR: canto inferior direito. Se ele cruzar o grafo, rolam as linhas acima de uma faixa
   // reservada embaixo; se não, fica sobre a área vazia da direita.
@@ -603,43 +684,46 @@ export function BranchGraph({
 
   const head = (
     <div className="graph-head">
-      <span className="muted small">
-        {sub === "grafo" ? `Branches e commits · ${commits.length} de todas as branches` : "Worktrees"}
-      </span>
+      <div className="graph-head-lado">
+        {sub === "grafo" && (
+          <Dica texto="Commits de todas as branches">
+            <span className="muted small graph-count">{commits.length} commits</span>
+          </Dica>
+        )}
+      </div>
       <div className="graph-head-centro">
-      <div className="seg" role="tablist" aria-label="Grafo ou worktrees">
-        <button role="tab" aria-selected={sub === "grafo"} className={sub === "grafo" ? "active" : ""} onClick={() => setSub("grafo")}>
-          Grafo
-        </button>
-        <button
-          role="tab"
-          aria-selected={sub === "worktrees"}
-          className={sub === "worktrees" ? "active" : ""}
-          onClick={() => setSub("worktrees")}
-        >
-          Worktrees
-        </button>
+        <MenuSegmentado
+          rotulo="Grafo ou worktrees"
+          itens={[
+            { id: "grafo", rotulo: "Grafo", icone: <Icon name="graph" size={14} /> },
+            { id: "worktrees", rotulo: "Worktrees", icone: <DesignIcon name="git-branches" size={14} /> },
+          ]}
+          valor={sub}
+          onMudar={setSub}
+        />
       </div>
-        <button
-          type="button"
-          className="graph-full-btn"
+      <div className="graph-head-lado fim">
+        <BotaoIcone
+          rotulo="Tela cheia"
+          tamanho="g"
+          ativo={full}
           onClick={onToggleFull}
-          aria-pressed={full}
-          aria-label="Tela cheia"
-          title="Tela cheia"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-          </svg>
-        </button>
+          icone={
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            </svg>
+          }
+        />
+        {sub === "grafo" && (
+          <BotaoIcone
+            rotulo={loading ? "Carregando…" : "Atualizar"}
+            tamanho="g"
+            desativado={loading}
+            onClick={load}
+            icone={<DesignIcon name="atualizar" size={16} />}
+          />
+        )}
       </div>
-      {sub === "grafo" ? (
-        <button onClick={load} disabled={loading}>
-          {loading ? "Carregando…" : "Atualizar"}
-        </button>
-      ) : (
-        <span />
-      )}
     </div>
   );
 
@@ -662,18 +746,20 @@ export function BranchGraph({
       <div className="graph-stage" ref={attachStage}>
         <div className="graph-scroll" style={{ top: topBandH, bottom: detailBandH }}>
           {graph.shown.length > 0 && (
-            <div
-              className="bg-canvas"
-              style={
-                fitScale < 1
-                  ? { height: graph.shown.length * ROW, width: stageW / fitScale, transform: `scale(${fitScale})`, transformOrigin: "0 0" }
-                  : { height: graph.shown.length * ROW }
-              }
-            >
-              <GraphLines graph={graph} colors={themeColors} selected={pickedPr?.number ?? null} />
+            <div className="bg-canvas" style={{ height: graph.shown.length * ROW, width: layout.canvasW }}>
+              <GraphLines
+                graph={graph}
+                colors={themeColors}
+                selected={pickedPr?.number ?? null}
+                geo={layout.geo}
+                width={layout.canvasW}
+              />
               {graph.shown.map((c, i) => {
                 const lane = graph.laneOf.get(c.hash) ?? 0;
                 const picked = c.hash === linkedHash;
+                const refs = pillsOf(c.refs);
+                const hash = c.hash.slice(0, 7);
+                const inteiro = [refs.map((p) => p.label).join(" · "), c.subject, hash].filter(Boolean).join("\n");
                 return (
                   <div
                     key={c.hash}
@@ -682,33 +768,37 @@ export function BranchGraph({
                     tabIndex={0}
                     className={`bg-row${picked ? " picked" : ""}`}
                     style={{ height: ROW }}
-                    title={c.hash}
                     onClick={(e) => selectCommit(c.hash, e.currentTarget)}
                     onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return; // Enter na pílula é da pílula
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
                         selectCommit(c.hash, e.currentTarget);
                       }
                     }}
                   >
-                    <div className="bg-label">
-                      {pillsOf(c.refs).map((p) => {
-                        const tint = laneColor(lane);
-                        const style: CSSProperties | undefined =
-                          p.kind === "tag"
-                            ? undefined
-                            : p.kind === "head"
-                              ? { background: MAIN_COLOR, borderColor: MAIN_COLOR, color: themeColors.bg0 }
-                              : { color: tint, borderColor: tint };
-                        return (
-                          <span key={`${p.kind}-${p.label}`} className={`ref ref-${p.kind}`} style={style}>
-                            {p.label}
-                            {p.both && <i className="ref-dot" title="Também no origin" aria-label="Também no origin" />}
-                          </span>
-                        );
-                      })}
-                      <span className={`bg-subject${i === 0 ? " latest" : ""}`}>{c.subject}</span>
-                      <code className="bg-hash">{c.hash.slice(0, 7)}</code>
+                    <div className="bg-label" style={{ width: layout.labelW }}>
+                      <Dica texto={inteiro} soCortado bloco>
+                        <span className="bg-label-linha">
+                          {refs.map((p) => {
+                            const tint = laneColor(lane);
+                            const style: CSSProperties | undefined =
+                              p.kind === "tag"
+                                ? undefined
+                                : p.kind === "head"
+                                  ? { background: MAIN_COLOR, borderColor: MAIN_COLOR, color: themeColors.bg0 }
+                                  : { color: tint, borderColor: tint };
+                            return (
+                              <span key={`${p.kind}-${p.label}`} className={`ref ref-${p.kind}${p.label.length <= 12 ? " ref-curto" : ""}`} style={style}>
+                                <span className="ui-corte">{p.label}</span>
+                                {p.both && <i className="ref-dot" role="img" aria-label="Também no origin" />}
+                              </span>
+                            );
+                          })}
+                          <span className={`bg-subject ui-corte${i === 0 ? " latest" : ""}`}>{c.subject}</span>
+                          {layout.labelW >= MIN_HASH && <code className="bg-hash">{hash}</code>}
+                        </span>
+                      </Dica>
                     </div>
                     {graph.arms
                       .filter((arm) => arm.tipHash === c.hash)
@@ -717,21 +807,27 @@ export function BranchGraph({
                         const dimmed = pickedPr !== null && pickedPr.number !== arm.pr.number;
                         const estado = prEstado(arm.pr);
                         return (
-                          <button
+                          <div
                             key={arm.pr.number}
-                            type="button"
-                            className={`bg-pill ${estado}${dimmed ? " dim" : ""}`}
-                            style={{ left: laneX(arm.lane) + PILL_OFFSET, "--arm": armColor } as CSSProperties}
-                            title={arm.pr.title}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              selectPr(arm.pr);
-                            }}
+                            className="bg-pill-pos"
+                            style={{ left: laneX(layout.geo, arm.lane) + PILL_OFFSET, maxWidth: layout.pillMax(arm.lane) }}
                           >
-                            <span className="bg-pill-num">#{arm.pr.number}</span>
-                            <span className="bg-pill-title">{arm.pr.title}</span>
-                            <span className="bg-pill-state">{PR_ESTADO[estado].texto}</span>
-                          </button>
+                            <Dica texto={`#${arm.pr.number} ${arm.pr.title}\n${PR_ESTADO[estado].texto}`} soCortado bloco>
+                              <Botao
+                                tamanho="p"
+                                className={`bg-pill ${estado}${dimmed ? " dim" : ""}`}
+                                style={{ "--arm": armColor } as CSSProperties}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  selectPr(arm.pr);
+                                }}
+                              >
+                                <span className="bg-pill-num">#{arm.pr.number}</span>
+                                <span className="bg-pill-title ui-corte">{arm.pr.title}</span>
+                                <span className="bg-pill-state">{PR_ESTADO[estado].texto}</span>
+                              </Botao>
+                            </Dica>
+                          </div>
                         );
                       })}
                   </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Chevron, FileIcon, FolderIcon } from "./Icons";
+import { Botao, Dica } from "./ui";
 
 export type Entry = { name: string; path: string; is_dir: boolean };
 
@@ -117,19 +118,23 @@ function DirList({ dirPath, depth, version, activePath, onOpenFile, states }: Di
             states={states}
           />
         ) : (
-          <button
-            key={entry.path}
-            className={`tree-row file ${entry.path === activePath ? "selected" : ""} ${
-              states(entry.path) ? `git-${states(entry.path)}` : ""
-            }`}
-            style={{ paddingLeft: BASE + depth * LEVEL + 16 }}
-            onClick={() => onOpenFile(entry.path)}
-            title={entry.path}
-          >
-            <Guides depth={depth} />
-            <FileIcon name={entry.name} />
-            <span className="tree-name">{entry.name}</span>
-          </button>
+          <Dica key={entry.path} texto={entry.path} soCortado bloco>
+            <Botao
+              variante="fantasma"
+              tamanho="p"
+              className={`tree-row file${entry.path === activePath ? " selected ui-ativo" : ""}${
+                states(entry.path) ? ` git-${states(entry.path)}` : ""
+              }`}
+              style={{ paddingLeft: BASE + depth * LEVEL + 16 }}
+              aria-current={entry.path === activePath || undefined}
+              onClick={() => onOpenFile(entry.path)}
+            >
+              <Guides depth={depth} />
+              <FileIcon name={entry.name} />
+              <span className="tree-name ui-corte">{entry.name}</span>
+              {states(entry.path) === "mod" && <span className="tree-marca">M</span>}
+            </Botao>
+          </Dica>
         ),
       )}
     </>
@@ -154,18 +159,21 @@ function FolderRow({
   const [expanded, setExpanded] = useState(false);
   return (
     <>
-      <button
-        className="tree-row folder"
-        style={{ paddingLeft: BASE + depth * LEVEL }}
-        onClick={() => setExpanded((v) => !v)}
-        title={entry.path}
-        aria-expanded={expanded}
-      >
-        <Guides depth={depth} />
-        <Chevron open={expanded} />
-        <FolderIcon open={expanded} />
-        <span className="tree-name">{entry.name}</span>
-      </button>
+      <Dica texto={entry.path} soCortado bloco>
+        <Botao
+          variante="fantasma"
+          tamanho="p"
+          className="tree-row folder"
+          style={{ paddingLeft: BASE + depth * LEVEL }}
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+        >
+          <Guides depth={depth} />
+          <Chevron open={expanded} />
+          <FolderIcon open={expanded} />
+          <span className="tree-name ui-corte">{entry.name}</span>
+        </Botao>
+      </Dica>
       {expanded && (
         <DirList
           dirPath={entry.path}
