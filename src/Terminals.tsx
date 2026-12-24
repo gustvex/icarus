@@ -5,8 +5,9 @@ import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { subscribeTerm } from "./terminalBus";
 import { currentTheme, subscribeTheme, terminalTheme } from "./themes";
-import { DEFAULT_EFFORT, DEFAULT_MODEL, EFFORTS, MODELS, modelName } from "./claudeOptions";
+import { DEFAULT_EFFORT, DEFAULT_MODEL, EFFORTS, MODELS, isShell, modelName, sessionName } from "./claudeOptions";
 import { ModelPicker } from "./ModelPicker";
+import { Mascote } from "./Mascote";
 
 export type TermInfo = { id: string; model: string; effort: string; ended: boolean };
 
@@ -83,7 +84,10 @@ type SurfaceProps = {
   onChangeEffort: (id: string, effort: string) => void;
 };
 
-/** Pontinhos (uma pílula por terminal), seletor de modelo do terminal ativo e o terminal. */
+/**
+ * Abas (uma por terminal) e os terminais lado a lado: cada um com cabeçalho próprio.
+ * O terminal Claude traz o seletor de modelo e esforço no cabeçalho; o terminal comum não.
+ */
 export function TerminalSurface({
   sessions,
   activeId,
@@ -93,46 +97,40 @@ export function TerminalSurface({
   onChangeModel,
   onChangeEffort,
 }: SurfaceProps) {
-  const active = sessions.find((s) => s.id === activeId) ?? null;
   return (
     <div className="term-surface">
       <div className="term-bar">
         <div className="term-pills" role="tablist">
-          {sessions.map((s) => (
-            <div
-              key={s.id}
-              role="tab"
-              aria-selected={s.id === activeId}
-              className={`term-pill ${s.id === activeId ? "active" : ""}`}
-              onClick={() => onSelect(s.id)}
-            >
-              <span className={`dot ${s.ended ? "ended" : "live"}`} />
-              <span>{modelName(s.model)}</span>
-              <button
-                className="pill-close"
-                aria-label={`Fechar terminal ${modelName(s.model)}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onClose(s.id);
-                }}
+          {sessions.map((s) => {
+            const name = sessionName(s.model);
+            return (
+              <div
+                key={s.id}
+                role="tab"
+                aria-selected={s.id === activeId}
+                className={`term-pill ${s.id === activeId ? "active" : ""}`}
+                onClick={() => onSelect(s.id)}
               >
-                ×
-              </button>
-            </div>
-          ))}
+                <Mascote />
+                <span className={`dot ${s.ended ? "ended" : "live"}`} />
+                <span>{name}</span>
+                <button
+                  className="pill-close"
+                  aria-label={`Fechar ${name}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onClose(s.id);
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            );
+          })}
           <button className="pill-add" onClick={onAdd} aria-label="Novo terminal" title="Novo terminal">
             +
           </button>
         </div>
-        {active && (
-          <ModelPicker
-            key={active.id}
-            model={active.model}
-            effort={active.effort}
-            onModel={(model) => onChangeModel(active.id, model)}
-            onEffort={(effort) => onChangeEffort(active.id, effort)}
-          />
-        )}
       </div>
       <div className="term-body">
         {sessions.length === 0 && (
@@ -141,11 +139,50 @@ export function TerminalSurface({
             <p className="muted small">Clique em + para abrir o Claude Code num terminal.</p>
           </div>
         )}
-        {sessions.map((s) => (
-          <div key={s.id} className={`term-slot ${s.id === activeId ? "active" : ""}`}>
-            <TerminalPane id={s.id} active={s.id === activeId} />
+        {sessions.length > 0 && (
+          <div className="term-row">
+            {sessions.map((s) => {
+              const name = sessionName(s.model);
+              const isActive = s.id === activeId;
+              return (
+                <section
+                  key={s.id}
+                  className={`term-pane ${isActive ? "active" : ""}`}
+                  aria-label={name}
+                  onMouseDown={() => onSelect(s.id)}
+                >
+                  <header className="term-pane-head">
+                    <Mascote />
+                    <span className={`dot ${s.ended ? "ended" : "live"}`} />
+                    <span className="term-pane-title">{name}</span>
+                    {!isShell(s.model) && (
+                      <ModelPicker
+                        key={s.id}
+                        model={s.model}
+                        effort={s.effort}
+                        onModel={(model) => onChangeModel(s.id, model)}
+                        onEffort={(effort) => onChangeEffort(s.id, effort)}
+                      />
+                    )}
+                    <button
+                      className="pill-close"
+                      aria-label={`Fechar ${name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onClose(s.id);
+                      }}
+                    >
+                      ×
+                    </button>
+                  </header>
+                  <div className="term-slot">
+                    <TerminalPane id={s.id} active={isActive} />
+                  </div>
+                </section>
+              );
+            })}
           </div>
-        ))}
+        )}
       </div>
     </div>
   );

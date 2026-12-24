@@ -589,8 +589,8 @@ code {
 }
 
 .pill-add {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border-radius: 999px;
   line-height: 1;
@@ -605,15 +605,12 @@ code {
   background: var(--bg-0);
 }
 
+/* Corpo de cada terminal, dentro do seu painel (ver .term-pane abaixo). */
 .term-slot {
-  position: absolute;
-  inset: 0;
-  display: none;
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 8px 10px;
-}
-
-.term-slot.active {
-  display: block;
 }
 
 .term-host {
@@ -1821,6 +1818,7 @@ button.primary:hover:not(:disabled) {
 }
 .usage-legend {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   font-size: 11px;
   color: var(--text-2);
@@ -1859,11 +1857,49 @@ button.primary:hover:not(:disabled) {
   border-radius: 3px;
   transition: width 0.4s ease;
 }
-.usage-fill.session {
+/* Cor da barra pela folga (ver bandOf em UsagePanel.tsx): 50% ou mais verde, 20 a 49% âmbar, abaixo de 20% vermelho. */
+.usage-fill.ok {
   background: var(--success);
 }
-.usage-fill.week {
-  background: var(--keyword);
+.usage-fill.warn {
+  background: var(--warning);
+}
+.usage-fill.low {
+  background: var(--error);
+}
+.usage-fill.none {
+  background: var(--text-muted);
+}
+
+/* Gráfico de 7 dias: uma barra por dia, hoje em destaque (item 21 do design v1). */
+.usage-grid.dashed {
+  stroke-dasharray: 3 3;
+}
+.usage-bar-day {
+  fill: var(--info);
+}
+.usage-bar-day.today {
+  fill: var(--text-strong);
+}
+.usage-svg .usage-bar-value {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.usage-svg text.today {
+  fill: var(--text-strong);
+  font-weight: 600;
+}
+.ukey.today {
+  background: var(--text-strong);
+}
+.ukey.past {
+  background: var(--info);
+}
+.usage-caption {
+  flex-basis: 100%;
+  color: var(--text-muted);
 }
 .usage-reset {
   text-align: right;
@@ -2322,4 +2358,86 @@ kbd {
 .contrast-warn code {
   font-family: var(--mono, ui-monospace, monospace);
   font-size: 12px;
+/* ----- Visual v1 (sprint-3-visual): barras com a mesma altura e cor do Git na árvore ----- */
+
+/* Botões da barra superior, das visões e do rodapé: 28 px, todos iguais. */
+.topbar button,
+.view-bar button,
+.icon-btn {
+  height: 28px;
+  box-sizing: border-box;
+}
+
+/* Arquivo com alteração no Git: só o nome muda de cor; o ícone segue neutro. */
+.tree-row.file.git-mod .tree-name {
+  color: var(--warning);
+}
+
+.tree-row.file.git-new .tree-name {
+  color: var(--success);
+}
+
+.tree-row.file.git-del .tree-name {
+  color: var(--error);
+}
+
+/* ----- Terminais lado a lado (design v1, itens 16 a 19) ----- */
+
+/* Os terminais dividem a área em colunas iguais, separadas por uma linha de 1 px. */
+.term-row {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 1px;
+  background: var(--border);
+}
+
+.term-pane {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-0);
+}
+
+/* Cabeçalho de cada terminal: 36 px, com nome, seletor (só Claude) e fechar. */
+.term-pane-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 36px;
+  padding: 0 8px 0 12px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  min-width: 0;
+}
+
+.term-pane-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.term-pane.active .term-pane-title {
+  color: var(--text-strong);
+}
+
+.term-pane-head .model-btn {
+  height: 28px;
+  box-sizing: border-box;
+}
+
+/* Ponto de encaixe do mascote: sem desenho, não ocupa espaço. */
+.mascote-slot {
+  display: inline-block;
+  flex: none;
+}
+
+.mascote-slot:empty {
+  display: none;
 }

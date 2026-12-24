@@ -9,7 +9,7 @@ import { UsageRing } from "./UsagePanel";
 import { BranchGraph } from "./BranchGraph";
 import { TerminalLauncher, TerminalSurface, type TermInfo } from "./Terminals";
 import { TerminalChooser } from "./TerminalChooser";
-import { effortName, loadChoice, modelName, saveChoice } from "./claudeOptions";
+import { effortName, isShell, loadChoice, modelName, saveChoice } from "./claudeOptions";
 import { forgetTerm } from "./terminalBus";
 import { languageFor } from "./languages";
 import { editorExtensions } from "./editorTheme";
@@ -204,7 +204,9 @@ export default function App() {
       setTerms((prev) => [...prev, { id, model, effort, ended: false }]);
       setActiveTermId(id);
       setView("terminals");
-      setStatus(`Terminal aberto com Claude ${modelName(model)} · ${effortName(effort)}.`);
+      setStatus(
+        isShell(model) ? "Terminal comum aberto." : `Terminal aberto com Claude ${modelName(model)} · ${effortName(effort)}.`,
+      );
     } catch (e) {
       setStatus(String(e));
     }
@@ -477,7 +479,7 @@ export default function App() {
         )}
         {root && branch && (
           <span className="root-branch" title={`Branch atual: ${branch}`}>
-            <Icon name="graph" size={12} />
+            <Icon name="graph" />
             {branch}
           </span>
         )}
@@ -535,7 +537,7 @@ export default function App() {
             </div>
             <div className="bar-right">
               <button onClick={() => setPalette(true)} title={tooltip("Lista de comandos", SHORTCUTS.palette)}>
-                Comandos
+                <Icon name="command" /> Comandos
               </button>
               <button onClick={requestTerminal} disabled={!root} title={tooltip("Novo terminal", SHORTCUTS.newTerminal)}>
                 <Icon name="plus" /> Terminal

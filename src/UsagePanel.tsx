@@ -8,6 +8,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
+import { Ico } from "./Icons";
 
 type RateWindow = { used_percentage?: number; resets_at?: number | string };
 /** Só os limites de uso são lidos; conta e outros dados do arquivo não aparecem na tela. */
@@ -15,6 +16,9 @@ type ClaudeUsage = { rate_limits?: { five_hour?: RateWindow; seven_day?: RateWin
 /** Amostra do histórico: t em segundos; percentuais já usados (não restantes). */
 type Sample = { t: number; five_hour: number; seven_day: number };
 type Range = "dia" | "semana";
+/** Uma barra por dia: restante no último registro do dia (local). */
+type DayBar = { t: number; label: string; remaining: number | null; isToday: boolean };
+type Band = "ok" | "warn" | "low" | "none";
 
 const NO_DATA = "Envie uma mensagem num terminal do Claude aberto pelo Icarus para ver o uso.";
 const POLL_MS = 30000;
@@ -28,10 +32,12 @@ const W = 300;
 const H = 150;
 const PL = 34;
 const PR = 10;
-const PT = 10;
+const PT = 14;
 const PB = 22;
 const PLOT_W = W - PL - PR;
 const PLOT_H = H - PT - PB;
+const DAYS = 7;
+const BAR_W = 24;
 
 function useClaudeUsage() {
   const [usage, setUsage] = useState<ClaudeUsage | null>(null);
@@ -151,33 +157,36 @@ export function ClaudeMark({ size = 16, color = "var(--warning)" }: { size?: num
   );
 }
 
-function RefreshIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M20 11.5A8 8 0 1 0 18.3 16" />
-      <path d="M20 5v6.5h-6.5" />
-    </svg>
-  );
-}
-
-function ChartIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 19.5V4.5" />
-      <path d="M4 19.5h16" />
-      <path d="M7.5 15.5l3.5-4 3 2.5 4.5-6" />
-    </svg>
-  );
+/** Barras por dia: último registro de cada dia local; o dia de hoje é o último. */
+function dayBars(samples: Sample[]): DayBar[] {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const out: DayBar[] = [];
+  for (let i = DAYS - 1; i >= 0; i--) {
+    const from = new Date(today);
+    from.setDate(today.getDate() - i);
+    const to = new Date(from);
+    to.setDate(from.getDate() + 1);
+    const a = from.getTime() / 1000;
+    const b = to.getTime() / 1000;
+    let last: Sample | null = null;
+    for (const s of samples) if (s.t >= a && s.t < b) last = s;
+    out.push({
+      t: a,
+      label: from.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", ""),
+      remaining: last ? clampPct(100 - last.seven_day) : null,
+      isToday: i === 0,
+    });
+  }
+  return out;
 }
 
 function UsageRow({
   label,
   win,
-  kind,
 }: {
   label: string;
   win: RateWindow | undefined;
-  kind: "session" | "week";
 }) {
   if (!win || typeof win.used_percentage !== "number") {
     return (
@@ -198,8 +207,59 @@ function UsageRow({
       </div>
       <div className="usage-reset muted small">{resetText(win.resets_at)}</div>
       <div className="usage-bar">
-        <div className={`usage-fill ${kind}`} style={{ width: `${left}%` }} />
+        <div className={`usage-fill ${bandOf(left)}`} style={{ width: `${left}%` }} />
       </div>
+    </div>
+  );
+}
+
+/** Barras dos últimos 7 dias; hoje fica em destaque. */
+function WeekBars({ days }: { days: DayBar[] }) {
+  const slot = PLOT_W / DAYS;
+  const base = PT + PLOT_H;
+  const yOfPct = (v: number) => PT + (1 - v / 100) * PLOT_H;
+  return (
+    <div className="usage-plot">
+      <svg viewBox={`0 0 ${W} ${H}`} className="usage-svg" role="img" aria-label="Uso da semana por dia">
+        {[100, 50].map((v) => (
+          <g key={v}>
+            <line className="usage-grid dashed" x1={PL} x2={W - PR} y1={yOfPct(v)} y2={yOfPct(v)} />
+            <text x={PL - 6} y={yOfPct(v) + 3} textAnchor="end">
+              {v}%
+            </text>
+          </g>
+        ))}
+        <line className="usage-grid" x1={PL} x2={W - PR} y1={base} y2={base} />
+        {days.map((d, i) => {
+          const cx = PL + slot * i + slot / 2;
+          const h = d.remaining === null ? 0 : (d.remaining / 100) * PLOT_H;
+          return (
+            <g key={d.t}>
+              {h > 0 && (
+                <rect
+                  className={`usage-bar-day${d.isToday ? " today" : ""}`}
+                  x={cx - BAR_W / 2}
+                  y={base - h}
+                  width={BAR_W}
+                  height={h}
+                  rx={3}
+                />
+              )}
+              <text
+                className="usage-bar-value"
+                x={cx}
+                y={h > 0 ? base - h - 5 : base - 5}
+                textAnchor="middle"
+              >
+                {d.remaining === null ? "—" : `${d.remaining}%`}
+              </text>
+              <text className={d.isToday ? "today" : undefined} x={cx} y={H - 6} textAnchor="middle">
+                {d.label}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
     </div>
   );
 }
@@ -269,6 +329,8 @@ function UsageChart() {
   const ticks = [0, 1, 2, 3, 4].map((i) => start + (i * RANGE_SECS[range]) / 4);
   const hs = hover !== null ? visible[hover] ?? null : null;
   const hx = hs ? xOf(hs.t) : 0;
+  const days = useMemo(() => dayBars(samples ?? []), [samples]);
+  const hasWeek = days.some((d) => d.remaining !== null);
 
   return (
     <div className="usage-chart">
@@ -288,13 +350,17 @@ function UsageChart() {
 
       {samples === null && <p className="usage-empty">Carregando histórico…</p>}
       {samples !== null && samples.length === 0 && <p className="usage-empty">{NO_DATA}</p>}
-      {samples !== null && samples.length > 0 && visible.length === 0 && (
-        <p className="usage-empty">
-          Sem amostras {range === "dia" ? "nas últimas 24 h" : "nos últimos 7 dias"}.
-        </p>
-      )}
+      {samples !== null &&
+        samples.length > 0 &&
+        (range === "dia" ? visible.length === 0 : !hasWeek) && (
+          <p className="usage-empty">
+            Sem amostras {range === "dia" ? "nas últimas 24 h" : "nos últimos 7 dias"}.
+          </p>
+        )}
 
-      {visible.length > 0 && (
+      {range === "semana" && hasWeek && <WeekBars days={days} />}
+
+      {range === "dia" && visible.length > 0 && (
         <div className="usage-plot">
           <svg
             viewBox={`0 0 ${W} ${H}`}
@@ -345,16 +411,32 @@ function UsageChart() {
         </div>
       )}
 
-      <div className="usage-legend">
-        <span>
-          <i className="ukey session" />
-          Sessão restante
-        </span>
-        <span>
-          <i className="ukey week" />
-          Semana restante
-        </span>
-      </div>
+      {range === "dia" ? (
+        <div className="usage-legend">
+          <span>
+            <i className="ukey session" />
+            Sessão restante
+          </span>
+          <span>
+            <i className="ukey week" />
+            Semana restante
+          </span>
+        </div>
+      ) : (
+        hasWeek && (
+          <div className="usage-legend">
+            <span>
+              <i className="ukey today" />
+              Hoje
+            </span>
+            <span>
+              <i className="ukey past" />
+              Dias anteriores
+            </span>
+            <span className="usage-caption">Semana restante no último registro de cada dia</span>
+          </div>
+        )
+      )}
     </div>
   );
 }
@@ -387,7 +469,7 @@ function UsageView({
             onClick={onRefresh}
             disabled={loading}
           >
-            <RefreshIcon />
+            <Ico name="atualizar" size={16} />
           </button>
           <button
             type="button"
@@ -397,7 +479,7 @@ function UsageView({
             aria-pressed={chart}
             onClick={() => setChart((c) => !c)}
           >
-            <ChartIcon />
+            <Ico name="grafico" size={16} />
           </button>
         </span>
       </div>
@@ -408,8 +490,8 @@ function UsageView({
         <p className="usage-empty">{NO_DATA}</p>
       ) : (
         <>
-          <UsageRow label="Sessão restante" win={rl.five_hour} kind="session" />
-          <UsageRow label="Por semana restante" win={rl.seven_day} kind="week" />
+          <UsageRow label="Sessão restante" win={rl.five_hour} />
+          <UsageRow label="Por semana restante" win={rl.seven_day} />
         </>
       )}
     </div>
@@ -428,11 +510,11 @@ function weekLeft(usage: ClaudeUsage | null): number | null {
   return typeof used === "number" ? clampPct(100 - used) : null;
 }
 
-/** Cor do anel pela folga da sessão: verde a partir de 40%, âmbar a partir de 15%, vermelho abaixo. */
-function bandOf(left: number | null): "ok" | "warn" | "low" | "none" {
+/** Cor do anel e das barras pela folga: verde a partir de 50%, âmbar de 20% a 49%, vermelho abaixo de 20%. */
+function bandOf(left: number | null): Band {
   if (left === null) return "none";
-  if (left >= 40) return "ok";
-  if (left >= 15) return "warn";
+  if (left >= 50) return "ok";
+  if (left >= 20) return "warn";
   return "low";
 }
 
