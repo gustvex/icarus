@@ -182,7 +182,7 @@ function varrer() {
   };
   linhaDe("faixa", [
     ["logo", ".topbar .icarus-mark"], ["Icarus", ".topbar .brand"], ["abrirPasta", ".topbar-inicio .ui-botao"],
-    ["pasta", ".root-name"], ["branch", ".root-branch .ui-chip"], ["menu", ".view-switch [role=tablist]"],
+    ["pasta", ".root-name"], ["branch", ".root-branch .ui-chip, .root-branch-icone"], ["menu", ".view-switch [role=tablist]"],
   ]);
   linhaDe("cabecalhos", [
     ["arquivosTitulo", ".sidebar-top .pane-title"], ["recolherEsq", ".sidebar-top button"],
@@ -199,6 +199,20 @@ function varrer() {
     const vaos = naFaixa.slice(1).map((r, i) => r.left - (i === 0 ? marca.right : naFaixa[i].right));
     const rotulos = [...document.querySelectorAll(".root-name .ui-corte, .root-branch .ui-corte")].map((e) => `${e.textContent.slice(0, 8)}=${e.clientWidth}px`);
     achados.push(`faixa  vaoMin=${Math.min(...vaos).toFixed(1)}  ${rotulos.join(" ")}  abas=${[...document.querySelectorAll(".view-switch [role=tablist] [role=tab]")].map((e) => e.textContent.trim()).join("|")}`);
+  }
+  // Etiqueta do grafo colada ou passando do quadro (o corte do quadro não aparece como texto cortado).
+  for (const quadro of document.querySelectorAll(".graph-stage")) {
+    const q = quadro.getBoundingClientRect();
+    for (const e of quadro.querySelectorAll(".bg-pill, .ref, .bg-label .ui-corte")) {
+      const r = e.getBoundingClientRect();
+      if (!r.width || r.bottom < q.top || r.top > q.bottom) continue;
+      const esq = r.left - q.left, dir = q.right - r.right;
+      if (esq < 10 || dir < 10) achados.push(`ETIQUETA FORA DO QUADRO  ${e.textContent.trim().slice(0, 30)}  folga esq=${esq.toFixed(0)} dir=${dir.toFixed(0)}`);
+    }
+    for (const p of quadro.querySelectorAll(".bg-pill-num, .bg-pill-state")) {
+      const r = p.getBoundingClientRect(), pai = p.closest(".bg-pill").getBoundingClientRect();
+      if (r.width && (r.right > pai.right - 2 || r.left < pai.left + 2 || pai.right > q.right - 8)) achados.push(`ESTADO DO PR CORTADO  ${p.textContent}  dentroDaPilula=${(pai.right - r.right).toFixed(0)} doQuadro=${(q.right - pai.right).toFixed(0)}`);
+    }
   }
   // Bordas visíveis que sobraram (o visual novo usa sombra, não linha).
   for (const e of document.querySelectorAll("body *")) {

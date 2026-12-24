@@ -563,7 +563,7 @@
 .bg-label {
   flex: none;
   min-width: 0;
-  padding-right: 8px;
+  padding: 0 4px 0 10px;
 }
 
 .bg-label-linha {
@@ -578,7 +578,7 @@
 /* Sem espaço, a mensagem cede primeiro; os nomes de branch, só depois. */
 .bg-subject {
   flex: 0 100 auto;
-  min-width: 48px;
+  min-width: 44px;
   color: var(--text);
   font-size: var(--ui-texto);
 }
@@ -649,6 +649,7 @@
 
 .ui-botao.bg-pill {
   flex: 0 1 auto;
+  padding: 0 8px;
   justify-content: flex-start;
   min-width: 0;
   max-width: 100%;

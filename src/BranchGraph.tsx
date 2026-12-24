@@ -55,8 +55,10 @@ const MIN_STEP = 20;
 /** Menores larguras da coluna de texto e das pílulas antes de o desenho rolar para o lado. */
 const MIN_LABEL = 150;
 const MIN_PILL = 130;
+const MIN_PILL_SEM_TITULO = 100;
 const MIN_HASH = 220; // abaixo disto o hash sai da linha e fica na Dica e no detalhe
-const EDGE = 8;
+/** Respiro entre o quadro e as etiquetas, o mesmo dos outros cartões (ver .bg-label no CSS). */
+const EDGE = 10;
 const NODE_R = 6; // nó de 12 px
 // Acento neutro (var(--accent)), sem âmbar. Em SVG vai por style: atributo como stroke não lê var().
 const MAIN_COLOR = "var(--accent)";
@@ -71,7 +73,7 @@ const PR_OVERHEAD = 48;
 const PR_DETAIL_W = 300;
 const PR_DETAIL_H = 220;
 // Folga à esquerda da pílula no fim do braço.
-const PILL_OFFSET = 16;
+const PILL_OFFSET = 10;
 // Largura ocupada à direita pelo bloco de PRs e pelo detalhe do PR.
 const CORNER_W = 236;
 const RIGHT_COL_W = PR_DETAIL_W + 24;
@@ -161,13 +163,15 @@ function measureGraph(graph: Graph) {
   const mono = "ui-monospace, Menlo, monospace";
   let label = MIN_LABEL;
   for (const c of graph.shown) {
-    let w = textW(c.subject, `13px ${sans}`) + 6 + textW(c.hash.slice(0, 7), `12px ${mono}`) + 12;
+    let w = textW(c.subject, `13px ${sans}`) + 6 + textW(c.hash.slice(0, 7), `12px ${mono}`) + 12 + EDGE;
     for (const p of pillsOf(c.refs)) {
       w += textW(p.label, `${p.kind === "head" ? 600 : 400} 12px ${sans}`) + 16 + (p.both ? 10 : 0) + 6;
     }
     label = Math.max(label, Math.ceil(w));
   }
   const pills = new Map<number, number>();
+  // Menor pílula de cada braço com título: número e estado inteiros, o título reduzido a "…".
+  const minimas = new Map<number, number>();
   for (const { pr, lane } of graph.arms) {
     const w =
       textW(`#${pr.number}`, `600 12px ${sans}`) +
@@ -175,8 +179,9 @@ function measureGraph(graph: Graph) {
       textW(PR_ESTADO[prEstado(pr)].texto, `12px ${sans}`) +
       38;
     pills.set(lane, Math.ceil(w));
+    minimas.set(lane, Math.ceil(w - textW(pr.title, `12px ${sans}`) + textW("…", `12px ${sans}`) + 4));
   }
-  return { label, pills };
+  return { label, pills, minimas };
 }
 
 /**
@@ -202,12 +207,16 @@ function layoutOf(width: number, lanes: number, need: ReturnType<typeof measureG
   labelW = Math.max(MIN_LABEL, Math.floor(Math.min(labelW, teto)));
 
   const geo: Geo = { mainX: labelW + GRAPH_PAD, step };
-  const pillMax = (lane: number) => Math.max(MIN_PILL, width - laneX(geo, lane) - PILL_OFFSET - EDGE);
+  // A largura vem da coluna onde a pílula começa. Sem lugar nem para "…", sai o título (fica na Dica);
+  // número e estado aparecem sempre inteiros.
+  const espaco = (lane: number) => width - laneX(geo, lane) - PILL_OFFSET - EDGE;
+  const semTitulo = (lane: number) => espaco(lane) < (need.minimas.get(lane) ?? 0);
+  const pillMax = (lane: number) => Math.max(MIN_PILL_SEM_TITULO, espaco(lane));
   let rightEdge = geo.mainX + 20;
   need.pills.forEach((w, lane) => {
     rightEdge = Math.max(rightEdge, laneX(geo, lane) + PILL_OFFSET + Math.min(w, pillMax(lane)));
   });
-  return { geo, labelW, pillMax, rightEdge, canvasW: Math.max(width, rightEdge + EDGE) };
+  return { geo, labelW, pillMax, semTitulo, rightEdge, canvasW: Math.max(width, rightEdge + EDGE) };
 }
 
 /** Posiciona o painel flutuante junto do item clicado, sem sair da área do gráfico. */
@@ -825,7 +834,11 @@ export function BranchGraph({
                             className="bg-pill-pos"
                             style={{ left: laneX(layout.geo, arm.lane) + PILL_OFFSET, maxWidth: layout.pillMax(arm.lane) }}
                           >
-                            <Dica texto={`#${arm.pr.number} ${arm.pr.title}\n${PR_ESTADO[estado].texto}`} soCortado bloco>
+                            <Dica
+                              texto={`#${arm.pr.number} ${arm.pr.title}\n${PR_ESTADO[estado].texto}`}
+                              soCortado={!layout.semTitulo(arm.lane)}
+                              bloco
+                            >
                               <Botao
                                 tamanho="p"
                                 className={`bg-pill ${estado}${dimmed ? " dim" : ""}`}
@@ -836,7 +849,7 @@ export function BranchGraph({
                                 }}
                               >
                                 <span className="bg-pill-num">#{arm.pr.number}</span>
-                                <span className="bg-pill-title ui-corte">{arm.pr.title}</span>
+                                {!layout.semTitulo(arm.lane) && <span className="bg-pill-title ui-corte">{arm.pr.title}</span>}
                                 <span className="bg-pill-state">{PR_ESTADO[estado].texto}</span>
                               </Botao>
                             </Dica>
