@@ -15,6 +15,13 @@
   --neo-hover: 8px 8px 16px var(--neo-sombra), -8px -8px 16px var(--neo-luz);
   --neo-afundado: inset 4px 4px 8px var(--neo-sombra), inset -4px -4px 8px var(--neo-luz);
 
+  /* Espaços: a única escala de padding, gap e margin. O nome diz o uso. */
+  --esp-dentro: 4px; /* dentro de um controle: ícone e rótulo, opções coladas, linhas de um mesmo item */
+  --esp-itens: 8px; /* entre itens vizinhos e até a borda da janela */
+  --esp-cartao: 12px; /* respiro do cartão e da coluna, nos quatro lados */
+  --esp-blocos: 16px; /* entre blocos */
+  --esp-folga: 24px; /* telas vazias, modal e boas-vindas */
+
   /* Raios (item 52) e alturas dos componentes. */
   --neo-r-pilula: 20px;
   --neo-h-pilula: 40px;

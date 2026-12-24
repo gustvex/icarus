@@ -1,17 +1,10 @@
-/* Escala única do Icarus: tamanhos de texto, espaços e alturas. Raios e cores vêm dos tokens de neo.css. */
+/* Escala única do Icarus: tamanhos de texto e alturas. Os espaços (--esp-*), raios e cores vêm dos tokens de neo.css. */
 :root {
   --ui-texto-p: 12px; /* secundário e mínimo */
   --ui-texto: 13px; /* padrão */
   --ui-texto-titulo: 15px; /* títulos */
   --ui-numero: 22px; /* só número grande */
   --ui-boas-vindas: 30px; /* só boas-vindas */
-
-  /* Espaços: a única escala de padding, gap e margin. O nome diz o uso. */
-  --esp-dentro: 4px; /* dentro de um controle: ícone e rótulo, opções coladas, linhas de um mesmo item */
-  --esp-itens: 8px; /* entre itens vizinhos e até a borda da janela */
-  --esp-cartao: 12px; /* respiro do cartão e da coluna, nos quatro lados */
-  --esp-blocos: 16px; /* entre blocos */
-  --esp-folga: 24px; /* telas vazias, modal e boas-vindas */
 
   --ui-alt-p: 28px;
   --ui-alt-m: 36px;
