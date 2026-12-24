@@ -143,7 +143,79 @@ code {
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   letter-spacing: 0.02em;
+}
+
+.icarus-mark {
+  display: block;
+  flex: none;
+}
+
+.workspace.hidden {
+  display: none;
+}
+
+/* ----- Tela inicial (sem pasta aberta) ----- */
+.welcome {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px;
+  text-align: center;
+  background: radial-gradient(
+    circle at 50% 40%,
+    color-mix(in srgb, var(--text-strong) 6%, transparent),
+    transparent 58%
+  );
+}
+
+.welcome .icarus-mark {
+  margin-bottom: 10px;
+  filter: drop-shadow(0 12px 32px rgba(0, 0, 0, 0.45));
+}
+
+.welcome h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-strong);
+}
+
+.welcome-sub {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.welcome-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.welcome-actions kbd {
+  font: inherit;
+  font-size: 11px;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 5px;
 }
 
 .root-path {

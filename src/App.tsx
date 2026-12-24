@@ -11,6 +11,8 @@ import { TerminalChooser } from "./TerminalChooser";
 import { forgetTerm } from "./terminalBus";
 import { languageFor } from "./languages";
 import { icarusEditor } from "./editorTheme";
+import { IcarusMark } from "./Brand";
+import { Welcome } from "./Welcome";
 import { Icon } from "./Icons";
 import { COMMAND_GROUPS, SHORTCUTS, isShortcut, tooltip, type CommandId } from "./commands";
 import "./App.css";
@@ -384,15 +386,20 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar glass">
-        <strong className="brand">Icarus</strong>
+        <strong className="brand">
+          <IcarusMark size={18} />
+          Icarus
+        </strong>
         <button onClick={openFolder} title={tooltip("Abrir pasta")}>Abrir pasta</button>
         <span className="root-path" title={root ?? ""}>
           {root ?? "Nenhuma pasta aberta"}
         </span>
       </header>
 
+      {!root && <Welcome onOpenFolder={openFolder} onOpenPalette={() => setPalette(true)} />}
+
       <div
-        className="workspace"
+        className={root ? "workspace" : "workspace hidden"}
         ref={workspaceRef}
         style={{
           gridTemplateColumns: `${colLeft}px ${DIVIDER_PX}px minmax(${CENTER_MIN}px, 1fr) ${DIVIDER_PX}px ${colRight}px`,
