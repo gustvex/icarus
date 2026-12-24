@@ -8,8 +8,9 @@ import { SidePanel, type PanelTab } from "./SidePanel";
 import { UsageRing } from "./UsagePanel";
 import { BranchGraph } from "./BranchGraph";
 import { TerminalLauncher, TerminalSurface, type TermInfo } from "./Terminals";
+import { formaPadrao } from "./Mascote";
 import { TerminalChooser } from "./TerminalChooser";
-import { effortName, isShell, loadChoice, modelName, saveChoice } from "./claudeOptions";
+import { SHELL_MODEL, effortName, isShell, loadChoice, modelName, saveChoice } from "./claudeOptions";
 import { forgetTerm } from "./terminalBus";
 import { languageFor } from "./languages";
 import { editorExtensions } from "./editorTheme";
@@ -52,6 +53,10 @@ const readWidth = (key: string, fallback: number, min: number): number => {
 
 // Id único de terminal (letras e números, aceito pelo backend).
 const makeTermId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/** Orquestrador: Claude Opus 5.6 com esforço Muito alto (xhigh), o mesmo do predefinido "Opus 5.6 · Muito alto". */
+const ORQUESTRADOR_MODEL = "claude-opus-5-6";
+const ORQUESTRADOR_EFFORT = "xhigh";
 
 /** Nome da branch atual, lido da primeira linha de `git status --branch` ("## main...origin/main"). */
 function parseBranch(raw: string): string | null {
@@ -197,11 +202,12 @@ export default function App() {
   // ----- Terminais -----
 
   // Abre um terminal ao lado do editor, com o modelo e o esforço dados.
-  const openTerminal = useCallback(async (model: string, effort: string) => {
+  const openTerminal = useCallback(async (model: string, effort: string, papel?: "orquestrador") => {
     const id = makeTermId();
+    const forma = papel ? formaPadrao("orquestrador") : formaPadrao(isShell(model) ? "shell" : "claude");
     try {
       await invoke("term_open", { id, model, effort });
-      setTerms((prev) => [...prev, { id, model, effort, ended: false }]);
+      setTerms((prev) => [...prev, { id, model, effort, ended: false, forma, papel }]);
       setActiveTermId(id);
       setView("terminals");
       setStatus(
@@ -292,7 +298,7 @@ export default function App() {
       setActiveTermId((cur) => (cur === term.id ? null : cur));
       return;
     }
-    setTerms((prev) => prev.map((t) => (t.id === term.id ? { id: newId, model, effort, ended: false } : t)));
+    setTerms((prev) => prev.map((t) => (t.id === term.id ? { ...t, id: newId, model, effort, ended: false } : t)));
     setActiveTermId((cur) => (cur === term.id ? newId : cur));
     setStatus(`Terminal reaberto com Claude ${modelName(model)} · ${effortName(effort)}.`);
   };
@@ -643,6 +649,8 @@ export default function App() {
                 onClose={closeTerminal}
                 onChangeModel={changeModel}
                 onChangeEffort={changeEffort}
+                onOpenOrquestrador={() => openTerminal(ORQUESTRADOR_MODEL, ORQUESTRADOR_EFFORT, "orquestrador")}
+                onOpenSimples={() => openTerminal(SHELL_MODEL, "")}
               />
             </div>
 

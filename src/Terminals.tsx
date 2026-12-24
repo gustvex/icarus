@@ -7,11 +7,20 @@ import { subscribeTerm } from "./terminalBus";
 import { currentTheme, subscribeTheme, terminalTheme } from "./themes";
 import { DEFAULT_EFFORT, DEFAULT_MODEL, EFFORTS, MODELS, isShell, modelName, sessionName } from "./claudeOptions";
 import { ModelPicker } from "./ModelPicker";
-import { Mascote } from "./Mascote";
+import { Mascote, type Estado, type Forma } from "./Mascote";
+import "./Terminais.css";
 
-export type TermInfo = { id: string; model: string; effort: string; ended: boolean };
+/** `forma` é o mascote deste terminal; `papel` marca o orquestrador (um só por vez, na primeira aba). */
+export type TermInfo = {
+  id: string;
+  model: string;
+  effort: string;
+  ended: boolean;
+  forma: Forma;
+  papel?: "orquestrador";
+};
 
-function TerminalPane({ id, active }: { id: string; active: boolean }) {
+export function TerminalPane({ id, active }: { id: string; active: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
 
@@ -82,7 +91,37 @@ type SurfaceProps = {
   onClose: (id: string) => void;
   onChangeModel: (id: string, model: string) => void;
   onChangeEffort: (id: string, effort: string) => void;
+  onOpenOrquestrador: () => void;
+  onOpenSimples: () => void;
+  /** Estado de cada terminal (trabalhando, parado, erro); padrão: parado. */
+  estados?: Record<string, Estado>;
 };
+
+/** Estado vazio (tela 09 com os botões da 11b): terminal de traço, mascote e as duas ações. */
+function TerminalVazio({ onOrquestrador, onSimples }: { onOrquestrador: () => void; onSimples: () => void }) {
+  return (
+    <div className="term-vazio">
+      <svg className="term-vazio-icone" width={112} height={112} viewBox="0 0 112 112" fill="none" aria-hidden="true">
+        <rect x={6} y={6} width={100} height={100} rx={14} stroke="currentColor" strokeWidth={2.5} />
+        <path d="M34 42 L50 56 L34 70" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M58 72 H80" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" />
+      </svg>
+      <Mascote forma="quadrado-grafite" tamanho={96} />
+      <h2>Nenhum terminal aberto</h2>
+      <p className="muted small">
+        O orquestrador divide a tarefa e abre os terminais filhos aqui embaixo.
+        <br />
+        Você acompanha cada um pelas abas e pelo editor ao lado.
+      </p>
+      <div className="term-vazio-acoes">
+        <button className="term-vazio-principal" onClick={onOrquestrador}>
+          Abrir orquestrador
+        </button>
+        <button onClick={onSimples}>Terminal simples</button>
+      </div>
+    </div>
+  );
+}
 
 /**
  * Abas (uma por terminal) e os terminais lado a lado: cada um com cabeçalho próprio.
@@ -96,6 +135,9 @@ export function TerminalSurface({
   onClose,
   onChangeModel,
   onChangeEffort,
+  onOpenOrquestrador,
+  onOpenSimples,
+  estados = {},
 }: SurfaceProps) {
   // Terminais comuns à esquerda e Claude à direita, na mesma faixa; dentro de cada grupo segue a criação.
   const panes = [
@@ -117,7 +159,7 @@ export function TerminalSurface({
                 className={`term-pill ${s.id === activeId ? "active" : ""}`}
                 onClick={() => onSelect(s.id)}
               >
-                <Mascote />
+                <Mascote forma={s.forma} tamanho={20} variante="aba" estado={estados[s.id] ?? "parado"} />
                 <span className={`dot ${s.ended ? "ended" : "live"}`} />
                 <span>{name}</span>
                 <button
@@ -140,10 +182,7 @@ export function TerminalSurface({
       </div>
       <div className="term-body">
         {sessions.length === 0 && (
-          <div className="empty">
-            <p>Nenhum terminal aberto.</p>
-            <p className="muted small">Clique em + para abrir o Claude Code num terminal.</p>
-          </div>
+          <TerminalVazio onOrquestrador={onOpenOrquestrador} onSimples={onOpenSimples} />
         )}
         {sessions.length > 0 && (
           <div className="term-row">
@@ -158,7 +197,7 @@ export function TerminalSurface({
                   onMouseDown={() => onSelect(s.id)}
                 >
                   <header className="term-pane-head">
-                    <Mascote />
+                    <Mascote forma={s.forma} tamanho={24} estado={estados[s.id] ?? "parado"} />
                     <span className={`dot ${s.ended ? "ended" : "live"}`} />
                     <span className="term-pane-title">{name}</span>
                     {!isShell(s.model) && (
