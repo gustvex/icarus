@@ -4,11 +4,13 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::fs;
-use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
+use std::io::{ErrorKind, Read, Write};
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
+#[cfg(target_os = "macos")]
+use tauri::menu::{Menu, MenuEvent, MenuItem, MenuItemKind};
 
 mod usage;
 
@@ -16,6 +18,11 @@ mod usage;
 const IGNORED: &[&str] = &[".git", "node_modules", "target", "dist", ".DS_Store"];
 /// Limite para abrir um arquivo no editor (evita travar com arquivos enormes).
 const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
+/// Respostas de `write_file` quando o disco não é mais o que foi lido; a interface as reconhece.
+const CONFLITO_ALTERADO: &str = "conflito:alterado";
+const CONFLITO_APAGADO: &str = "conflito:apagado";
+#[cfg(target_os = "macos")]
+const MENU_SAIR: &str = "sair";
 
 #[derive(Default)]
 pub struct AppState {
@@ -178,11 +185,63 @@ fn read_file(path: String, state: State<AppState>) -> Result<String, String> {
     fs::read_to_string(&file).map_err(|_| "Este arquivo não é de texto".to_string())
 }
 
-#[tauri::command]
-fn write_file(path: String, content: String, state: State<AppState>) -> Result<(), String> {
-    let root = root_of(&state)?;
-    let file = inside_root(&root, &path)?;
+/// Como `inside_root`, mas aceita que pastas do caminho tenham sido apagadas.
+fn destino_de_gravacao(root: &Path, p: &str) -> Result<PathBuf, String> {
+    let candidate = Path::new(p);
+    // Atalho (symlink) sem destino: gravar nele criaria o arquivo onde ele aponta, talvez fora da pasta.
+    let atalho = fs::symlink_metadata(candidate).is_ok_and(|m| m.file_type().is_symlink());
+    if atalho && !candidate.exists() {
+        return Err("O arquivo virou um atalho quebrado".into());
+    }
+    let base = candidate.ancestors().find(|a| a.exists()).ok_or("Caminho inválido")?;
+    let resto = candidate.strip_prefix(base).map_err(|e| e.to_string())?;
+    if !resto.components().all(|c| matches!(c, Component::Normal(_))) {
+        return Err("Caminho inválido".into());
+    }
+    let mut destino = base.canonicalize().map_err(|e| e.to_string())?;
+    if !resto.as_os_str().is_empty() {
+        destino.push(resto);
+    }
+    if destino.starts_with(root) {
+        Ok(destino)
+    } else {
+        Err("Caminho fora da pasta aberta".into())
+    }
+}
+
+/// Grava só se o disco ainda é o que o editor leu (`expected`). Sem `expected`, o usuário
+/// já viu o conflito e escolheu manter a versão dele.
+fn gravar(root: &Path, p: &str, content: &str, expected: Option<&str>) -> Result<(), String> {
+    let file = destino_de_gravacao(root, p)?;
+    match expected {
+        Some(expected) => match fs::read(&file) {
+            Ok(atual) if atual == expected.as_bytes() => {}
+            // O disco já tem o que seria gravado (Cmd+S repetido): nada a perder.
+            Ok(atual) if atual == content.as_bytes() => return Ok(()),
+            Ok(_) => return Err(CONFLITO_ALTERADO.into()),
+            Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+                return Err(CONFLITO_APAGADO.into())
+            }
+            Err(e) => return Err(e.to_string()),
+        },
+        None => {
+            if let Some(pasta) = file.parent() {
+                fs::create_dir_all(pasta).map_err(|e| e.to_string())?;
+            }
+        }
+    }
     fs::write(&file, content).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn write_file(
+    path: String,
+    content: String,
+    expected: Option<String>,
+    state: State<AppState>,
+) -> Result<(), String> {
+    let root = root_of(&state)?;
+    gravar(&root, &path, &content, expected.as_deref())
 }
 
 // ---------- Git (apenas leitura, comandos fixos) ----------
@@ -869,8 +928,41 @@ fn term_close(id: String, state: State<AppState>) -> Result<(), String> {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// O "Quit" padrão do macOS encerra o app sem passar pelo fechamento da janela, e as edições
+/// não salvas se perderiam. Trocamos por um item que fecha a janela: a interface pergunta antes.
+#[cfg(target_os = "macos")]
+fn menu_do_app(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let menu = Menu::default(app)?;
+    if let Some(MenuItemKind::Submenu(sub)) = menu.items()?.into_iter().next() {
+        // No menu padrão, "Quit" é o último item do primeiro submenu.
+        sub.remove_at(sub.items()?.len().saturating_sub(1))?;
+        let rotulo = format!("Quit {}", app.package_info().name);
+        sub.append(&MenuItem::with_id(app, MENU_SAIR, rotulo, true, Some("CmdOrCtrl+Q"))?)?;
+    }
+    Ok(menu)
+}
+
+#[cfg(target_os = "macos")]
+fn ao_escolher_menu(app: &AppHandle, event: MenuEvent) {
+    if event.id().as_ref() != MENU_SAIR {
+        return;
+    }
+    match app.get_webview_window("main") {
+        Some(janela) => {
+            // A pergunta precisa aparecer mesmo com a janela minimizada.
+            let _ = janela.unminimize();
+            let _ = janela.set_focus();
+            let _ = janela.close();
+        }
+        None => app.exit(0),
+    }
+}
+
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(menu_do_app).on_menu_event(ao_escolher_menu);
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(AppState::default())
@@ -910,7 +1002,8 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{id_taken, inside_root, safe_token, shell_bin, valid_branch, valid_effort, valid_hash, SHELL_MODEL};
+    use super::{gravar, id_taken, inside_root, safe_token, shell_bin, valid_branch, valid_effort, valid_hash, SHELL_MODEL};
+    use super::{CONFLITO_ALTERADO, CONFLITO_APAGADO};
     use std::collections::HashMap;
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -939,6 +1032,80 @@ mod tests {
 
     fn root_of(base: &Path) -> PathBuf {
         base.join("workspace").canonicalize().unwrap()
+    }
+
+    /// Pasta de teste, a pasta aberta e o caminho de `src/main.rs` (conteúdo "fn main() {}").
+    fn arquivo_aberto(name: &str) -> (PathBuf, PathBuf, String) {
+        let base = temp_tree(name);
+        let root = root_of(&base);
+        let file = root.join("src/main.rs").to_str().unwrap().to_string();
+        (base, root, file)
+    }
+
+    #[test]
+    fn gravar_escreve_quando_o_disco_e_o_que_foi_lido() {
+        let (_, root, file) = arquivo_aberto("gravar-ok");
+        gravar(&root, &file, "novo", Some("fn main() {}")).unwrap();
+        assert_eq!(fs::read_to_string(&file).unwrap(), "novo");
+    }
+
+    #[test]
+    fn gravar_nao_passa_por_cima_de_mudanca_de_fora() {
+        let (_, root, file) = arquivo_aberto("gravar-alterado");
+        fs::write(&file, "do agente").unwrap();
+        let erro = gravar(&root, &file, "meu", Some("fn main() {}")).unwrap_err();
+        assert_eq!(erro, CONFLITO_ALTERADO);
+        assert_eq!(fs::read_to_string(&file).unwrap(), "do agente");
+    }
+
+    #[test]
+    fn gravar_nao_recria_arquivo_apagado() {
+        let (_, root, file) = arquivo_aberto("gravar-apagado");
+        fs::remove_file(&file).unwrap();
+        let erro = gravar(&root, &file, "meu", Some("fn main() {}")).unwrap_err();
+        assert_eq!(erro, CONFLITO_APAGADO);
+        assert!(!Path::new(&file).exists());
+    }
+
+    #[test]
+    fn gravar_trata_pasta_apagada_como_arquivo_apagado() {
+        let (_, root, file) = arquivo_aberto("gravar-sem-pasta");
+        fs::remove_dir_all(root.join("src")).unwrap();
+        let erro = gravar(&root, &file, "meu", Some("fn main() {}")).unwrap_err();
+        assert_eq!(erro, CONFLITO_APAGADO);
+        assert!(!root.join("src").exists());
+        // "Manter a minha versão" recria a pasta e o arquivo.
+        gravar(&root, &file, "meu", None).unwrap();
+        assert_eq!(fs::read_to_string(&file).unwrap(), "meu");
+    }
+
+    #[test]
+    fn gravar_sem_versao_esperada_substitui_o_disco() {
+        let (_, root, file) = arquivo_aberto("gravar-forcar");
+        fs::write(&file, "do agente").unwrap();
+        gravar(&root, &file, "meu", None).unwrap();
+        assert_eq!(fs::read_to_string(&file).unwrap(), "meu");
+    }
+
+    #[test]
+    fn gravar_aceita_quando_o_disco_ja_tem_o_mesmo_conteudo() {
+        let (_, root, file) = arquivo_aberto("gravar-repetido");
+        fs::write(&file, "meu").unwrap();
+        gravar(&root, &file, "meu", Some("fn main() {}")).unwrap();
+        assert_eq!(fs::read_to_string(&file).unwrap(), "meu");
+    }
+
+    #[test]
+    fn gravar_recusa_fora_da_pasta_e_atalho_quebrado() {
+        let (base, root, _) = arquivo_aberto("gravar-fora");
+        let fora = root.join("src/../../secret.txt");
+        assert!(gravar(&root, fora.to_str().unwrap(), "x", None).is_err());
+        assert_eq!(fs::read_to_string(base.join("secret.txt")).unwrap(), "fora");
+
+        let atalho = root.join("atalho");
+        std::os::unix::fs::symlink(base.join("ainda-nao-existe"), &atalho).unwrap();
+        assert!(gravar(&root, atalho.to_str().unwrap(), "x", None).is_err());
+        assert!(!base.join("ainda-nao-existe").exists());
     }
 
     #[test]

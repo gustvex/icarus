@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import CodeMirror from "@uiw/react-codemirror";
 import { FileTree } from "./FileTree";
@@ -25,6 +26,8 @@ import { CommandPalette } from "./CommandPalette";
 import { AbasArquivos } from "./AbasArquivos";
 import { RodapeAjustes, type AskMode } from "./RodapeAjustes";
 import { Botao, BotaoIcone, Chip, Dica, MenuSegmentado, TextoCortavel } from "./ui";
+import { gravarArquivo, naoSalvos } from "./arquivosAbertos";
+import { useModalNaoSalvo } from "./ModalNaoSalvo";
 import "./App.css";
 import "./Arquivos.css";
 import "./PainelDireito.css";
@@ -161,7 +164,11 @@ export default function App() {
       .catch(() => setBranch(null));
   }, [root, treeVersion]);
 
+  // Perguntas sobre edições não salvas (trocar de pasta, fechar e conflito com o disco).
+  const { perguntar, modal: modalNaoSalvo } = useModalNaoSalvo(root);
+
   const openPath = async (picked: string) => {
+    if (!(await liberarPendentes("trocar"))) return;
     try {
       const opened = await invoke<string>("open_workspace", { path: picked });
       setRoot(opened);
@@ -211,35 +218,74 @@ export default function App() {
     setFiles((prev) => prev.map((f) => (f.path === path ? { ...f, content } : f)));
   };
 
-  const saveFile = useCallback(async (path: string) => {
-    const file = filesRef.current.find((f) => f.path === path);
-    if (!file) return;
-    try {
-      await invoke("write_file", { path, content: file.content });
-      setFiles((prev) =>
-        prev.map((f) => (f.path === path ? { ...f, saved: file.content } : f)),
-      );
-      setStatus(`Salvo: ${file.name}`);
-    } catch (e) {
-      setStatus(String(e));
+  const removeTab = useCallback((path: string) => {
+    setFiles((prev) => prev.filter((f) => f.path !== path));
+    if (activeRef.current === path) {
+      const rest = filesRef.current.filter((f) => f.path !== path);
+      setActivePath(rest.length ? rest[rest.length - 1].path : null);
     }
+  }, []);
+
+  // Salva conferindo o disco. Devolve true quando não sobra edição pendente naquela aba.
+  const saveFile = useCallback(
+    async (path: string) => {
+      // Com uma pergunta na tela, Cmd+S não grava por trás dela.
+      if (perguntar.aberta()) return false;
+      const file = filesRef.current.find((f) => f.path === path);
+      if (!file) return true;
+      const result = await gravarArquivo(file, (conflito) => perguntar.conflito(file, conflito));
+      if (result.tipo === "salvo") {
+        setFiles((prev) => prev.map((f) => (f.path === path ? { ...f, saved: result.conteudo } : f)));
+        setStatus(`Salvo: ${file.name}`);
+        return true;
+      }
+      if (result.tipo === "disco") {
+        const disco = result.conteudo;
+        if (disco === null) removeTab(path);
+        else setFiles((prev) => prev.map((f) => (f.path === path ? { ...f, content: disco, saved: disco } : f)));
+        setStatus(`Ficou a versão do disco: ${file.name}`);
+        return true;
+      }
+      setStatus(result.tipo === "erro" ? `Não salvei ${file.name}: ${result.mensagem}` : `${file.name} não foi salvo.`);
+      return false;
+    },
+    [perguntar, removeTab],
+  );
+
+  // Antes de trocar de pasta ou fechar a janela: salvar, descartar ou cancelar. false = parar.
+  const liberarPendentes = async (motivo: "trocar" | "janela") => {
+    const pendentes = naoSalvos(filesRef.current);
+    if (!pendentes.length) return true;
+    const escolha = await perguntar.pendentes(pendentes, motivo);
+    if (escolha !== "salvar") return escolha === "descartar";
+    // Se um salvamento falhar, para aqui: nada é descartado.
+    for (const file of pendentes) {
+      if (!(await saveFile(file.path))) return false;
+    }
+    return true;
+  };
+
+  // Fechar a janela (botão vermelho, Cmd+W ou Cmd+Q) com edição pendente pergunta antes.
+  const liberarRef = useRef(liberarPendentes);
+  liberarRef.current = liberarPendentes;
+  useEffect(() => {
+    const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
+      if (!(await liberarRef.current("janela"))) event.preventDefault();
+    });
+    return () => {
+      unlisten.then((fn) => fn());
+    };
   }, []);
 
   const closeFile = async (path: string) => {
     const file = filesRef.current.find((f) => f.path === path);
     if (!file) return;
     if (file.content !== file.saved) {
-      const discard = await ask(`"${file.name}" tem alterações não salvas. Descartar?`, {
-        title: "Icarus",
-        kind: "warning",
-      });
-      if (!discard) return;
+      const escolha = await perguntar.pendentes([file], "aba");
+      if (escolha === "cancelar") return;
+      if (escolha === "salvar" && !(await saveFile(path))) return;
     }
-    setFiles((prev) => prev.filter((f) => f.path !== path));
-    if (activeRef.current === path) {
-      const rest = filesRef.current.filter((f) => f.path !== path);
-      setActivePath(rest.length ? rest[rest.length - 1].path : null);
-    }
+    removeTab(path);
   };
 
   // ----- Terminais -----
@@ -741,6 +787,7 @@ export default function App() {
 
       {themesOpen && <ThemesScreen onClose={() => setThemesOpen(false)} />}
       {palette && <CommandPalette onRun={runCommand} onClose={() => setPalette(false)} />}
+      {modalNaoSalvo}
 
       <footer className="statusbar">
         <div className="statusbar-text">
