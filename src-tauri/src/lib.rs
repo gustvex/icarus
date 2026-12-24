@@ -224,53 +224,6 @@ fn git_graph(state: State<AppState>) -> Result<String, String> {
     ]))
 }
 
-#[derive(Serialize)]
-pub struct BranchStat {
-    branch: String,
-    ahead: u32,
-    behind: u32,
-    fork: String,
-    ok: bool,
-}
-
-/// Compara cada branch de PR com a `main`: quantos commits ela tem à frente e atrás.
-#[tauri::command]
-fn git_branch_stats(branches: Vec<String>, state: State<AppState>) -> Result<Vec<BranchStat>, String> {
-    let root = root_of(&state)?;
-    let mut out = Vec::new();
-    for branch in branches.into_iter().take(40) {
-        let valid = !branch.is_empty()
-            && branch.len() <= 120
-            && branch.chars().all(|c| c.is_ascii_alphanumeric() || "-._/".contains(c))
-            && !branch.contains("..");
-        if !valid {
-            out.push(BranchStat { branch, ahead: 0, behind: 0, fork: String::new(), ok: false });
-            continue;
-        }
-        let counts = run_cmd(Command::new("git").arg("-C").arg(&root).args([
-            "rev-list",
-            "--left-right",
-            "--count",
-            &format!("main...{branch}"),
-        ]));
-        let fork = run_cmd(Command::new("git").arg("-C").arg(&root).args([
-            "merge-base",
-            "main",
-            &branch,
-        ]));
-        match (counts, fork) {
-            (Ok(c), Ok(f)) => {
-                let mut nums = c.split_whitespace().map(|n| n.parse::<u32>().unwrap_or(0));
-                let behind = nums.next().unwrap_or(0);
-                let ahead = nums.next().unwrap_or(0);
-                out.push(BranchStat { branch, ahead, behind, fork: f.trim().to_string(), ok: true });
-            }
-            _ => out.push(BranchStat { branch, ahead: 0, behind: 0, fork: String::new(), ok: false }),
-        }
-    }
-    Ok(out)
-}
-
 #[tauri::command]
 fn github_prs(state: State<AppState>) -> Result<String, String> {
     let root = root_of(&state)?;
@@ -302,6 +255,41 @@ fn claude_bin() -> PathBuf {
     PathBuf::from("claude")
 }
 
+const STATUS_DIR: &str = ".config/minicode";
+
+fn status_dir() -> Result<PathBuf, String> {
+    let home = std::env::var("HOME").map_err(|_| "Pasta pessoal não encontrada".to_string())?;
+    Ok(PathBuf::from(home).join(STATUS_DIR))
+}
+
+/// Cria um script que salva o JSON de status do Claude Code (inclui o uso do plano).
+/// Vale só para os terminais que o app abre, via `--settings`; a configuração global não muda.
+fn ensure_statusline() -> Result<PathBuf, String> {
+    let dir = status_dir()?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let script = dir.join("statusline.sh");
+    let usage = dir.join("claude-usage.json");
+    fs::write(&script, format!("#!/bin/sh\ncat > '{}'\n", usage.display())).map_err(|e| e.to_string())?;
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+    let settings = dir.join("claude-settings.json");
+    let cfg = format!(
+        "{{\"statusLine\":{{\"type\":\"command\",\"command\":\"'{}'\"}}}}\n",
+        script.display()
+    );
+    fs::write(&settings, cfg).map_err(|e| e.to_string())?;
+    Ok(settings)
+}
+
+/// Último JSON de uso salvo pelo script (vazio se ainda não há sessão do app).
+#[tauri::command]
+fn claude_usage() -> String {
+    status_dir()
+        .ok()
+        .and_then(|d| fs::read_to_string(d.join("claude-usage.json")).ok())
+        .unwrap_or_default()
+}
+
 #[tauri::command]
 fn term_open(
     id: String,
@@ -328,6 +316,10 @@ fn term_open(
     );
     let mut cmd = CommandBuilder::new(claude_bin());
     cmd.args(["--model", model.as_str()]);
+    if let Ok(settings) = ensure_statusline() {
+        cmd.arg("--settings");
+        cmd.arg(settings);
+    }
     cmd.cwd(&root);
     cmd.env("TERM", "xterm-256color");
     cmd.env("PATH", path);
@@ -408,12 +400,12 @@ pub fn run() {
             git_log,
             git_diff,
             git_graph,
-            git_branch_stats,
             github_prs,
             term_open,
             term_write,
             term_resize,
             term_close,
+            claude_usage,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

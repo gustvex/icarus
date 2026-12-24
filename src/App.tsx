@@ -436,7 +436,7 @@ export default function App() {
           )}
         </main>
 
-        <SidePanel root={root} activeFile={active} onStatus={setStatus} />
+        <SidePanel root={root} version={treeVersion} activeFile={active} onStatus={setStatus} />
       </div>
 
       <footer className="statusbar glass">{status}</footer>

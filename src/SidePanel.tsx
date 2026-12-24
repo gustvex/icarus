@@ -1,18 +1,20 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { BranchGraph } from "./BranchGraph";
 
 type ActiveFile = { path: string; name: string; content: string };
 
 type Props = {
   root: string | null;
+  version: number;
   activeFile: ActiveFile | null;
   onStatus: (msg: string) => void;
 };
 
 type Tab = "git" | "prs" | "claude";
 
-export function SidePanel({ root, activeFile, onStatus }: Props) {
+export function SidePanel({ root, version, activeFile, onStatus }: Props) {
   const [tab, setTab] = useState<Tab>("git");
   return (
     <aside className="panel">
@@ -32,7 +34,7 @@ export function SidePanel({ root, activeFile, onStatus }: Props) {
         {root && tab === "git" && (
           <GitView root={root} activeFile={activeFile} onStatus={onStatus} />
         )}
-        {root && tab === "prs" && <PrView root={root} onStatus={onStatus} />}
+        {root && tab === "prs" && <PrView root={root} version={version} onStatus={onStatus} />}
         {root && tab === "claude" && (
           <ClaudeView root={root} activeFile={activeFile} onStatus={onStatus} />
         )}
@@ -96,63 +98,17 @@ type Pr = {
   author: { login: string } | null;
 };
 
-type BranchStat = { branch: string; ahead: number; behind: number; fork: string; ok: boolean };
 
-/** Gráfico de um PR: a `main` como linha de base e a branch do PR saindo dela. */
-function PrGraph({ stat }: { stat: BranchStat | undefined }) {
-  if (!stat) return <div className="pr-graph-empty muted small">Calculando…</div>;
-  if (!stat.ok) return <div className="pr-graph-empty muted small">Branch não está no computador.</div>;
-
-  const W = 260;
-  const MAIN_Y = 22;
-  const BR_Y = 10;
-  const shown = Math.min(stat.ahead, 10);
-  const step = shown > 0 ? Math.min(26, (W - 60) / shown) : 0;
-  const forkX = 36;
-  const dots = Array.from({ length: shown }, (_, i) => forkX + (i + 1) * step);
-  const endX = dots.length ? dots[dots.length - 1] : forkX;
-  const mainEnd = W - 14;
-
-  return (
-    <svg className="pr-graph" viewBox={`0 0 ${W} 38`} width="100%" role="img" aria-label={`${stat.ahead} commits à frente, ${stat.behind} atrás da main`}>
-      {/* linha da main */}
-      <line x1="10" y1={MAIN_Y} x2={mainEnd} y2={MAIN_Y} stroke="#7aa2f7" strokeWidth="2" strokeLinecap="round" />
-      <circle cx={forkX} cy={MAIN_Y} r="4" fill="#7aa2f7" />
-      <text x="10" y={MAIN_Y - 6} className="pr-label">main</text>
-      {/* branch do PR: sai do ponto de bifurcação */}
-      {stat.ahead > 0 ? (
-        <>
-          <path
-            d={`M ${forkX} ${MAIN_Y} C ${forkX + 10} ${MAIN_Y}, ${forkX + 10} ${BR_Y}, ${forkX + 22} ${BR_Y} L ${endX} ${BR_Y}`}
-            stroke="#9ece6a"
-            strokeWidth="2"
-            fill="none"
-            strokeLinecap="round"
-          />
-          {dots.map((x, i) => (
-            <circle key={i} cx={x} cy={BR_Y} r="3.5" fill="#9ece6a" />
-          ))}
-          <text x={endX + 8} y={BR_Y + 4} className="pr-label ok">
-            +{stat.ahead}
-          </text>
-        </>
-      ) : (
-        <text x={forkX + 8} y={BR_Y + 4} className="pr-label muted">
-          sem commits novos
-        </text>
-      )}
-      {stat.behind > 0 && (
-        <text x={mainEnd} y={MAIN_Y + 14} textAnchor="end" className="pr-label warn">
-          {stat.behind} atrás da main
-        </text>
-      )}
-    </svg>
-  );
-}
-
-function PrView({ root, onStatus }: { root: string; onStatus: (msg: string) => void }) {
+function PrView({
+  root,
+  version,
+  onStatus,
+}: {
+  root: string;
+  version: number;
+  onStatus: (msg: string) => void;
+}) {
   const [prs, setPrs] = useState<Pr[] | null>(null);
-  const [stats, setStats] = useState<Record<string, BranchStat>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -163,10 +119,6 @@ function PrView({ root, onStatus }: { root: string; onStatus: (msg: string) => v
       const list = JSON.parse(raw) as Pr[];
       setPrs(list);
       setError(null);
-      const found = await invoke<BranchStat[]>("git_branch_stats", {
-        branches: list.map((p) => p.headRefName),
-      });
-      setStats(Object.fromEntries(found.map((s) => [s.branch, s])));
     } catch (e) {
       setError(String(e));
       setPrs(null);
@@ -184,6 +136,8 @@ function PrView({ root, onStatus }: { root: string; onStatus: (msg: string) => v
 
   return (
     <div className="stack">
+      {/* Mesmo gráfico da página central: mostra onde cada PR está nas branches. */}
+      <BranchGraph root={root} version={version} />
       <div className="row-buttons">
         <button onClick={load} disabled={loading}>
           {loading ? "Carregando…" : "Atualizar"}
@@ -207,9 +161,112 @@ function PrView({ root, onStatus }: { root: string; onStatus: (msg: string) => v
               {pr.headRefName} · {pr.author?.login ?? "desconhecido"}
             </span>
           </button>
-          <PrGraph stat={stats[pr.headRefName]} />
         </div>
       ))}
+    </div>
+  );
+}
+
+type RateWindow = { used_percentage?: number; resets_at?: number | string };
+type ClaudeUsage = { rate_limits?: { five_hour?: RateWindow; seven_day?: RateWindow } };
+
+/** Converte o horário de redefinição (segundos, milissegundos ou texto) em milissegundos. */
+function resetMs(value: number | string | undefined): number | null {
+  if (value === undefined) return null;
+  if (typeof value === "number") return value < 1e12 ? value * 1000 : value;
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+function resetText(value: number | string | undefined): string {
+  const ms = resetMs(value);
+  if (ms === null) return "";
+  const left = ms - Date.now();
+  if (left <= 0) return "Redefinido";
+  const mins = Math.floor(left / 60000);
+  const days = Math.floor(mins / 1440);
+  const hours = Math.floor((mins % 1440) / 60);
+  const minutes = mins % 60;
+  return days > 0 ? `Redefinição em ${days} d ${hours} h` : `Redefinição em ${hours} h ${minutes} min`;
+}
+
+function UsageRow({
+  label,
+  win,
+  kind,
+}: {
+  label: string;
+  win: RateWindow | undefined;
+  kind: "session" | "week";
+}) {
+  if (!win || typeof win.used_percentage !== "number") {
+    return (
+      <div className="usage-row">
+        <div className="usage-line">
+          <span className="usage-pct">—</span>
+          <span className="muted small">{label}: sem dados ainda</span>
+        </div>
+      </div>
+    );
+  }
+  const left = Math.max(0, Math.min(100, Math.round(100 - win.used_percentage)));
+  return (
+    <div className="usage-row">
+      <div className="usage-line">
+        <span className="usage-pct">{left}%</span>
+        <span className="muted">{label}</span>
+      </div>
+      <div className="usage-bar">
+        <div className={`usage-fill ${kind}`} style={{ width: `${left}%` }} />
+      </div>
+      <div className="usage-reset muted small">{resetText(win.resets_at)}</div>
+    </div>
+  );
+}
+
+/** Uso do plano do Claude Code (sessão e semana), lido do que o próprio Claude Code informa. */
+function UsageCard() {
+  const [usage, setUsage] = useState<ClaudeUsage | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const raw = await invoke<string>("claude_usage");
+      setUsage(raw.trim() ? (JSON.parse(raw) as ClaudeUsage) : null);
+    } catch {
+      setUsage(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+    const timer = window.setInterval(load, 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const rl = usage?.rate_limits;
+  return (
+    <div className="usage glass-card">
+      <div className="usage-head">
+        <strong>Claude</strong>
+        <button onClick={load} disabled={loading}>
+          {loading ? "…" : "Atualizar"}
+        </button>
+      </div>
+      {!rl ? (
+        <p className="muted small">
+          Ainda sem dados. Abra um terminal do Claude (+ Terminal) e envie uma mensagem; o uso
+          aparece aqui.
+        </p>
+      ) : (
+        <>
+          <UsageRow label="Sessão restante" win={rl.five_hour} kind="session" />
+          <UsageRow label="Por semana restante" win={rl.seven_day} kind="week" />
+        </>
+      )}
     </div>
   );
 }
@@ -259,6 +316,7 @@ function ClaudeView({
 
   return (
     <div className="stack">
+      <UsageCard />
       <p className="muted small">{CLAUDE_HINT}</p>
 
       <div className="checks">

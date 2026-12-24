@@ -829,14 +829,6 @@ button.primary:hover:not(:disabled) {
   font-weight: 500;
 }
 
-.key-box {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px;
-  border: 1px dashed var(--line);
-  border-radius: 6px;
-}
 
 .field {
   display: flex;
@@ -1150,4 +1142,51 @@ button.primary:hover:not(:disabled) {
   .modal {
     animation: none;
   }
+}
+
+/* Uso do plano do Claude (cartão da aba Claude) */
+.usage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+.usage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.usage-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.usage-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.usage-pct {
+  font-size: 18px;
+  font-weight: 600;
+}
+.usage-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bg-3);
+  overflow: hidden;
+}
+.usage-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.4s ease;
+}
+.usage-fill.session {
+  background: var(--ok);
+}
+.usage-fill.week {
+  background: #bb9af7;
+}
+.usage-reset {
+  text-align: right;
 }
