@@ -348,12 +348,35 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [requestTerminal]);
 
+  // Terminais sendo reabertos. A trava vale na hora (o estado só chega na próxima renderização)
+  // e impede dois processos para a mesma aba.
+  const reabrindoRef = useRef(new Set<string>());
+  // Abas fechadas enquanto reabriam: o processo novo precisa ser fechado junto.
+  const fechadosRef = useRef(new Set<string>());
+
+  const marcarTerm = (id: string, dados: Partial<TermInfo>) =>
+    setTerms((prev) => prev.map((t) => (t.id === id ? { ...t, ...dados } : t)));
+
+  const comTrava = async (id: string, tarefa: () => Promise<void>) => {
+    if (reabrindoRef.current.has(id)) return;
+    reabrindoRef.current.add(id);
+    marcarTerm(id, { reabrindo: true });
+    try {
+      await tarefa();
+    } finally {
+      reabrindoRef.current.delete(id);
+      fechadosRef.current.delete(id);
+      marcarTerm(id, { reabrindo: false });
+    }
+  };
+
   // Fecha a sessão e tira da lista. Se era a ativa, a última que sobrou vira a ativa.
   const closeTerminal = async (id: string) => {
+    if (reabrindoRef.current.has(id)) fechadosRef.current.add(id);
     await invoke("term_close", { id }).catch(() => {});
     forgetTerm(id);
     const rest = terms.filter((t) => t.id !== id);
-    setTerms(rest);
+    setTerms((prev) => prev.filter((t) => t.id !== id));
     setActiveTermId((cur) => (cur === id ? rest[rest.length - 1]?.id ?? null : cur));
   };
 
@@ -365,12 +388,23 @@ export default function App() {
     try {
       await invoke("term_open", { id: newId, model, effort });
     } catch (e) {
+      // A aba fica, como encerrada, para reabrir de novo ou fechar. O processo antigo já foi fechado.
       setStatus(String(e));
-      setTerms((prev) => prev.filter((t) => t.id !== term.id));
-      setActiveTermId((cur) => (cur === term.id ? null : cur));
+      marcarTerm(term.id, { ended: true, erro: String(e) });
       return;
     }
-    setTerms((prev) => prev.map((t) => (t.id === term.id ? { ...t, id: newId, model, effort, ended: false, pasta: root ?? t.pasta } : t)));
+    if (fechadosRef.current.has(term.id)) {
+      await invoke("term_close", { id: newId }).catch(() => {});
+      forgetTerm(newId);
+      return;
+    }
+    setTerms((prev) =>
+      prev.map((t) =>
+        t.id === term.id
+          ? { ...t, id: newId, model, effort, ended: false, erro: undefined, reabrindo: false, pasta: root ?? t.pasta }
+          : t,
+      ),
+    );
     setActiveTermId((cur) => (cur === term.id ? newId : cur));
     setStatus(
       isShell(model) ? "Terminal comum reaberto." : `Terminal reaberto com Claude ${modelName(model)} · ${effortName(effort)}.`,
@@ -381,7 +415,7 @@ export default function App() {
   const changeModel = async (id: string, model: string) => {
     const term = terms.find((t) => t.id === id);
     if (!term || term.model === model) return;
-    if (term.ended) return reopenTerminal(term, model, term.effort);
+    if (term.ended) return comTrava(id, () => reopenTerminal(term, model, term.effort));
     try {
       await invoke("term_write", { id, data: `/model ${model}\r` });
       setTerms((prev) => prev.map((t) => (t.id === id ? { ...t, model } : t)));
@@ -396,20 +430,22 @@ export default function App() {
   const changeEffort = async (id: string, effort: string) => {
     const term = terms.find((t) => t.id === id);
     if (!term || term.effort === effort) return;
-    if (!term.ended) {
-      const sure = await ask(
-        `Trocar o esforço para ${effortName(effort)} reabre este terminal${term.pasta !== root ? " na pasta aberta agora" : ""}. A conversa atual será perdida. Continuar?`,
-        { title: "Icarus", kind: "warning" },
-      );
-      if (!sure) return;
-    }
-    await reopenTerminal(term, term.model, effort);
+    await comTrava(id, async () => {
+      if (!term.ended) {
+        const sure = await ask(
+          `Trocar o esforço para ${effortName(effort)} reabre este terminal${term.pasta !== root ? " na pasta aberta agora" : ""}. A conversa atual será perdida. Continuar?`,
+          { title: "Icarus", kind: "warning" },
+        );
+        if (!sure) return;
+      }
+      await reopenTerminal(term, term.model, effort);
+    });
   };
 
   // Terminal encerrado: abre de novo, com o mesmo modelo e esforço, no mesmo lugar.
   const reopenEnded = (id: string) => {
     const term = terms.find((t) => t.id === id);
-    if (term?.ended) reopenTerminal(term, term.model, term.effort);
+    if (term?.ended) comTrava(id, () => reopenTerminal(term, term.model, term.effort));
   };
 
   // Marca o terminal como encerrado quando o processo do Claude Code termina.

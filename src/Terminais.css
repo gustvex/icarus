@@ -212,6 +212,11 @@ button.term-aba-fechar:hover {
   max-width: 100%;
 }
 
+.term-aviso-texto.erro {
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+
 .term-aviso > .ui-botao {
   margin-left: auto;
 }

@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { DesignIcon } from "./DesignIcon";
 import { Botao, BotaoIcone, Chip, Dica, ItemLista, Lista, TextoCortavel } from "./ui";
+import { semGit } from "./semGit";
 import "./PrPanel.css";
 
 // Pull requests abertos (via GitHub CLI) e o painel de detalhes do PR escolhido.
@@ -82,10 +83,10 @@ export function PrCorner({
         />
       </header>
 
-      {error && /not a git repository/i.test(error) && (
+      {error && semGit(error) && (
         <p className="ui-nota">Esta pasta não usa Git, por isso não há pull requests.</p>
       )}
-      {error && !/not a git repository/i.test(error) && (
+      {error && !semGit(error) && (
         <Dica texto={error} focavel bloco>
           <p className="ui-nota ui-nota-erro">PRs indisponíveis. Confira o GitHub CLI (gh).</p>
         </Dica>

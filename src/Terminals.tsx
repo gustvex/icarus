@@ -32,6 +32,10 @@ export type TermInfo = {
   papel?: "orquestrador";
   /** Pasta em que o processo roda (a que estava aberta quando ele nasceu). */
   pasta: string;
+  /** Reabertura em andamento. */
+  reabrindo?: boolean;
+  /** Por que a última reabertura falhou. */
+  erro?: string;
 };
 
 export function TerminalPane({ id, active }: { id: string; active: boolean }) {
@@ -159,7 +163,7 @@ function useVida(sessions: TermInfo[]): Vida {
         const { ultimaSaida, ultimaLinha } = atividadeDe(s.id);
         let estado: Estado;
         if (s.ended) {
-          estado = saiuComErro(s.id) ? "erro" : "parado";
+          estado = s.erro || saiuComErro(s.id) ? "erro" : "parado";
         } else if (agora - ultimaSaida < ATIVO_MS) {
           estado = "trabalhando";
         } else {
@@ -210,14 +214,21 @@ function AvisoPainel({ s, pastaAtual, onReopen }: { s: TermInfo; pastaAtual: str
     : `${s.ended ? "Encerrado. Rodava" : "Rodando"} em outra pasta: ${nomePasta(s.pasta)}`;
   return (
     <div className="term-aviso">
-      <span className="term-aviso-texto">
-        <Dica texto={outra ? `${texto}\n${s.pasta}` : texto} focavel bloco>
-          <span className="ui-corte">{texto}</span>
-        </Dica>
-      </span>
+      {s.erro ? (
+        // O motivo da falha aparece inteiro, quebrando linha.
+        <span className="term-aviso-texto erro ui-nota-erro" role="alert">
+          Não reabriu: {s.erro}
+        </span>
+      ) : (
+        <span className="term-aviso-texto">
+          <Dica texto={outra ? `${texto}\n${s.pasta}` : texto} focavel bloco>
+            <span className="ui-corte">{texto}</span>
+          </Dica>
+        </span>
+      )}
       {s.ended && (
-        <Botao tamanho="p" onClick={() => onReopen(s.id)}>
-          {outra ? "Reabrir aqui" : "Reabrir"}
+        <Botao tamanho="p" desativado={s.reabrindo} onClick={() => onReopen(s.id)}>
+          {s.reabrindo ? "Reabrindo…" : outra ? "Reabrir aqui" : "Reabrir"}
         </Botao>
       )}
     </div>
