@@ -1677,18 +1677,25 @@ button.primary:hover:not(:disabled) {
   box-shadow: var(--glass-shine), 0 14px 36px rgba(0, 0, 0, 0.5);
   border-radius: 12px;
 }
+/* Anel de uso no rodapé (24 px de barra): anel de 18 px e a porcentagem ao lado, legível em 11 px. */
 .usage-ring {
-  width: 24px;
-  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
   margin-left: 10px;
-  padding: 0;
-  display: grid;
-  place-items: center;
+  padding: 0 6px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 6px;
   background: transparent;
-  color: var(--warning);
+  color: var(--text);
+  font: inherit;
   cursor: pointer;
+}
+
+.usage-ring svg {
+  display: block;
+  flex: none;
 }
 .usage-ring:hover,
 .usage-ring[aria-expanded="true"] {
@@ -1700,11 +1707,20 @@ button.primary:hover:not(:disabled) {
 .usage-ring-arc {
   stroke: var(--success);
 }
-.usage-ring-text {
-  fill: var(--text);
-  font-size: 7.5px;
+/* Cor do anel pela faixa de folga (ver bandOf em UsagePanel.tsx). */
+.usage-ring.warn .usage-ring-arc {
+  stroke: var(--warning);
+}
+.usage-ring.low .usage-ring-arc {
+  stroke: var(--error);
+}
+.usage-ring-pct {
+  font-size: 11px;
   font-weight: 600;
+  line-height: 1;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .usage-chart {
   display: flex;
