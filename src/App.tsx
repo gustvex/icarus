@@ -5,6 +5,7 @@ import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import CodeMirror from "@uiw/react-codemirror";
 import { FileTree } from "./FileTree";
 import { SidePanel, type PanelTab } from "./SidePanel";
+import { UsageRing } from "./UsagePanel";
 import { BranchGraph } from "./BranchGraph";
 import { TerminalLauncher, TerminalSurface, modelName, type Place, type TermInfo } from "./Terminals";
 import { TerminalChooser } from "./TerminalChooser";
@@ -618,7 +619,10 @@ export default function App() {
         </div>
       )}
 
-      <footer className="statusbar glass">{status}</footer>
+      <footer className="statusbar glass">
+        <span className="statusbar-text">{status}</span>
+        <UsageRing />
+      </footer>
 
       {launcherOpen && (
         <TerminalLauncher onCancel={() => setLauncherOpen(false)} onConfirm={openTerminal} />

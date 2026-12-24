@@ -17,6 +17,7 @@
   --warning: #c9b07a;
   --error: #d09292;
   --info: #8fa9c6;
+  --keyword: #b9b2d8;
 
   --bar-h: 40px;
   --radius: 8px;
@@ -1344,12 +1345,193 @@ button.primary:hover:not(:disabled) {
   }
 }
 
-/* Uso do plano do Claude (cartão da aba Claude) */
+/* Uso do plano do Claude: anel no rodapé, popover e cartão da aba Claude */
+.statusbar-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .usage {
   display: flex;
   flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-1);
+}
+.usage-title {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  padding: 12px;
+}
+.usage-title strong {
+  color: var(--text-strong);
+}
+.usage-actions {
+  display: flex;
+  gap: 4px;
+}
+.usage-icon {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.usage-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.usage-icon:hover:not(:disabled),
+.usage-icon.on {
+  color: var(--text-strong);
+  background: var(--bg-3);
+}
+.usage-icon:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.usage-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.usage-popover {
+  position: fixed;
+  z-index: 60;
+  width: 300px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+  border-radius: 12px;
+}
+.usage-ring {
+  width: 22px;
+  height: 22px;
+  margin-left: 10px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--warning);
+  cursor: pointer;
+}
+.usage-ring:hover,
+.usage-ring[aria-expanded="true"] {
+  background: var(--bg-3);
+}
+.usage-ring-track {
+  stroke: var(--border);
+}
+.usage-ring-arc {
+  stroke: var(--success);
+}
+.usage-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.usage-range-row {
+  display: flex;
+  gap: 6px;
+}
+.usage-range {
+  padding: 3px 10px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.usage-range.on {
+  color: var(--text-strong);
+  background: var(--bg-3);
+}
+.usage-plot {
+  position: relative;
+}
+.usage-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+}
+.usage-svg text {
+  fill: var(--text-muted);
+  font-size: 10px;
+}
+.usage-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.usage-series {
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.usage-series.session,
+.usage-dot.session {
+  stroke: var(--success);
+  fill: var(--success);
+}
+.ukey {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+.ukey.session {
+  background: var(--success);
+}
+.ukey.week {
+  background: var(--keyword);
+}
+.usage-series.week,
+.usage-dot.week {
+  stroke: var(--keyword);
+  fill: var(--keyword);
+}
+.usage-cursor {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+.usage-tip {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-0);
+  color: var(--text);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.usage-legend {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--text-2);
+}
+.usage-legend span {
+  display: inline-flex;
+  align-items: center;
 }
 .usage-head {
   display: flex;
@@ -1373,7 +1555,7 @@ button.primary:hover:not(:disabled) {
 .usage-bar {
   height: 6px;
   border-radius: 3px;
-  background: var(--bg-3);
+  background: var(--border);
   overflow: hidden;
 }
 .usage-fill {
@@ -1385,7 +1567,7 @@ button.primary:hover:not(:disabled) {
   background: var(--success);
 }
 .usage-fill.week {
-  background: var(--info);
+  background: var(--keyword);
 }
 .usage-reset {
   text-align: right;

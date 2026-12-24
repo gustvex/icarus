@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { UsageCard } from "./UsagePanel";
 
 type ActiveFile = { path: string; name: string; content: string };
 
@@ -86,110 +87,6 @@ function GitView({
       </div>
       {title && <div className="section-title">{title}</div>}
       <pre className="output">{output || "Escolha uma visão acima."}</pre>
-    </div>
-  );
-}
-
-type RateWindow = { used_percentage?: number; resets_at?: number | string };
-type ClaudeUsage = { rate_limits?: { five_hour?: RateWindow; seven_day?: RateWindow } };
-
-/** Converte o horário de redefinição (segundos, milissegundos ou texto) em milissegundos. */
-function resetMs(value: number | string | undefined): number | null {
-  if (value === undefined) return null;
-  if (typeof value === "number") return value < 1e12 ? value * 1000 : value;
-  const parsed = Date.parse(value);
-  return Number.isNaN(parsed) ? null : parsed;
-}
-
-function resetText(value: number | string | undefined): string {
-  const ms = resetMs(value);
-  if (ms === null) return "";
-  const left = ms - Date.now();
-  if (left <= 0) return "Redefinido";
-  const mins = Math.floor(left / 60000);
-  const days = Math.floor(mins / 1440);
-  const hours = Math.floor((mins % 1440) / 60);
-  const minutes = mins % 60;
-  return days > 0 ? `Redefinição em ${days} d ${hours} h` : `Redefinição em ${hours} h ${minutes} min`;
-}
-
-function UsageRow({
-  label,
-  win,
-  kind,
-}: {
-  label: string;
-  win: RateWindow | undefined;
-  kind: "session" | "week";
-}) {
-  if (!win || typeof win.used_percentage !== "number") {
-    return (
-      <div className="usage-row">
-        <div className="usage-line">
-          <span className="usage-pct">—</span>
-          <span className="muted small">{label}: sem dados ainda</span>
-        </div>
-      </div>
-    );
-  }
-  const left = Math.max(0, Math.min(100, Math.round(100 - win.used_percentage)));
-  return (
-    <div className="usage-row">
-      <div className="usage-line">
-        <span className="usage-pct">{left}%</span>
-        <span className="muted">{label}</span>
-      </div>
-      <div className="usage-bar">
-        <div className={`usage-fill ${kind}`} style={{ width: `${left}%` }} />
-      </div>
-      <div className="usage-reset muted small">{resetText(win.resets_at)}</div>
-    </div>
-  );
-}
-
-/** Uso do plano do Claude Code (sessão e semana), lido do que o próprio Claude Code informa. */
-function UsageCard() {
-  const [usage, setUsage] = useState<ClaudeUsage | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const load = async () => {
-    setLoading(true);
-    try {
-      const raw = await invoke<string>("claude_usage");
-      setUsage(raw.trim() ? (JSON.parse(raw) as ClaudeUsage) : null);
-    } catch {
-      setUsage(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    load();
-    const timer = window.setInterval(load, 30000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const rl = usage?.rate_limits;
-  return (
-    <div className="usage glass-card">
-      <div className="usage-head">
-        <strong>Claude</strong>
-        <button onClick={load} disabled={loading}>
-          {loading ? "…" : "Atualizar"}
-        </button>
-      </div>
-      {!rl ? (
-        <p className="muted small">
-          Ainda sem dados. Abra um terminal do Claude (+ Terminal) e envie uma mensagem; o uso
-          aparece aqui.
-        </p>
-      ) : (
-        <>
-          <UsageRow label="Sessão restante" win={rl.five_hour} kind="session" />
-          <UsageRow label="Por semana restante" win={rl.seven_day} kind="week" />
-        </>
-      )}
     </div>
   );
 }
