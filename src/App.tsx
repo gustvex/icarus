@@ -472,7 +472,7 @@ export default function App() {
     <div className="app">
       <header className="topbar glass">
         <strong className="brand">
-          <IcarusMark size={18} />
+          <IcarusMark size={24} />
           Icarus
         </strong>
         <button onClick={openFolder} title={tooltip("Abrir pasta")}>Abrir pasta</button>

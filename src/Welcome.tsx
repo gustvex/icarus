@@ -10,7 +10,7 @@ type Props = {
 export function Welcome({ onOpenFolder, onOpenPalette }: Props) {
   return (
     <section className="welcome" aria-label="Início">
-      <IcarusMark size={88} />
+      <IcarusMark size={160} />
       <h1>Comece seu voo.</h1>
       <p className="welcome-sub">Abra uma pasta e escreva o próximo projeto, sem distrações.</p>
       <div className="welcome-actions">
