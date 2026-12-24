@@ -7,7 +7,7 @@ export type EscolhaPendentes = "salvar" | "descartar" | "cancelar";
 
 type Pergunta = { id: number } & (
   | { tipo: "pendentes"; arquivos: Aberto[]; motivo: Motivo; responder: (r: EscolhaPendentes) => void }
-  | { tipo: "conflito"; arquivo: Aberto; conflito: Conflito; responder: (r: EscolhaConflito) => void }
+  | { tipo: "conflito"; arquivo: Aberto; conflito: Conflito; denovo: boolean; responder: (r: EscolhaConflito) => void }
 );
 
 const TITULOS: Record<Motivo, string> = {
@@ -45,8 +45,11 @@ export function useModalNaoSalvo(root: string | null) {
       aberta: () => aberta.current,
       pendentes: (arquivos: Aberto[], motivo: Motivo) =>
         abrir<EscolhaPendentes>((id, responder) => ({ id, tipo: "pendentes", arquivos, motivo, responder }), "cancelar"),
-      conflito: (arquivo: Aberto, conflito: Conflito) =>
-        abrir<EscolhaConflito>((id, responder) => ({ id, tipo: "conflito", arquivo, conflito, responder }), "cancelar"),
+      conflito: (arquivo: Aberto, conflito: Conflito, denovo: boolean) =>
+        abrir<EscolhaConflito>(
+          (id, responder) => ({ id, tipo: "conflito", arquivo, conflito, denovo, responder }),
+          "cancelar",
+        ),
     };
   }, []);
 
@@ -87,7 +90,7 @@ export function useModalNaoSalvo(root: string | null) {
       </Modal>
     );
   } else if (pergunta) {
-    const { id, arquivo, conflito, responder } = pergunta;
+    const { id, arquivo, conflito, denovo, responder } = pergunta;
     const apagado = conflito === "apagado";
     modal = (
       <Modal
@@ -110,6 +113,7 @@ export function useModalNaoSalvo(root: string | null) {
         <Lista>
           {linha(arquivo)}
         </Lista>
+        {denovo && <p>O disco mudou de novo enquanto você decidia.</p>}
         <p>
           {apagado
             ? "Manter a minha versão cria o arquivo de novo. Usar a do disco fecha a aba, e o que você digitou se perde."

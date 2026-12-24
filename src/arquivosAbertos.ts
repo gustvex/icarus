@@ -20,33 +20,39 @@ function conflitoDe(erro: unknown): Conflito | null {
   return null;
 }
 
-async function lerDisco(path: string, conflito: Conflito): Promise<string | null> {
-  try {
-    return await invoke<string>("read_file", { path });
-  } catch (e) {
-    if (conflito === "apagado") return null;
-    throw e;
-  }
-}
-
-/** Salva sem passar por cima do disco: se ele mudou desde a leitura, pergunta o que fazer. */
+/**
+ * Salva sem passar por cima do disco: se ele mudou desde a leitura, pergunta o que fazer.
+ * `denovo` avisa que o disco mudou outra vez enquanto a pergunta anterior estava na tela.
+ */
 export async function gravarArquivo(
   file: Aberto,
-  perguntar: (conflito: Conflito) => Promise<EscolhaConflito>,
+  perguntar: (conflito: Conflito, denovo: boolean) => Promise<EscolhaConflito>,
 ): Promise<Gravacao> {
   const { path, content } = file;
+  const lerDisco = () => invoke<string>("read_file", { path });
+  // A versão do disco que autoriza a gravação; `null` quando o arquivo não deve existir.
+  let expected: string | null = file.saved;
   try {
-    try {
-      await invoke("write_file", { path, content, expected: file.saved });
-    } catch (e) {
-      const conflito = conflitoDe(e);
-      if (!conflito) throw e;
-      const escolha = await perguntar(conflito);
-      if (escolha === "cancelar") return { tipo: "cancelado" };
-      if (escolha === "disco") return { tipo: "disco", conteudo: await lerDisco(path, conflito) };
-      await invoke("write_file", { path, content, expected: null });
+    for (let denovo = false; ; denovo = true) {
+      try {
+        await invoke("write_file", { path, content, expected });
+        return { tipo: "salvo", conteudo: content };
+      } catch (e) {
+        const conflito = conflitoDe(e);
+        if (!conflito) throw e;
+        // Lida antes de perguntar: "Manter a minha versão" só substitui o que existia na hora da pergunta.
+        const visto: string | null = conflito === "apagado" ? null : await lerDisco();
+        const escolha = await perguntar(conflito, denovo);
+        if (escolha === "cancelar") return { tipo: "cancelado" };
+        if (escolha === "disco") {
+          return { tipo: "disco", conteudo: await lerDisco().catch((erro) => {
+            if (conflito === "apagado") return null;
+            throw erro;
+          }) };
+        }
+        expected = visto;
+      }
     }
-    return { tipo: "salvo", conteudo: content };
   } catch (e) {
     return { tipo: "erro", mensagem: String(e) };
   }

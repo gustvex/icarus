@@ -207,7 +207,7 @@ export default function App() {
       if (perguntar.aberta()) return false;
       const file = filesRef.current.find((f) => f.path === path);
       if (!file) return true;
-      const result = await gravarArquivo(file, (conflito) => perguntar.conflito(file, conflito));
+      const result = await gravarArquivo(file, (conflito, denovo) => perguntar.conflito(file, conflito, denovo));
       if (result.tipo === "salvo") {
         setFiles((prev) => prev.map((f) => (f.path === path ? { ...f, saved: result.conteudo } : f)));
         setStatus(`Salvo: ${file.name}`);
