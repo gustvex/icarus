@@ -6,28 +6,88 @@
   --fonte-mono: ui-monospace, Menlo, "SF Mono", monospace;
 }
 
-/* ----- Barra superior e barra de estado ----- */
+/* ----- Faixa única do topo e barra de estado ----- */
 
+/* É também a barra de título (titleBarStyle Overlay): os botões do macOS ficam sobre o começo dela,
+   centrados em 26 px (trafficLightPosition no tauri.conf.json). As colunas das pontas são iguais, então
+   o menu fica no centro da janela. */
 .topbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  flex: none;
   align-items: center;
-  gap: 12px;
-  height: var(--bar-h);
-  padding: 0 12px 0 80px; /* espaço para os botões da janela no macOS */
+  column-gap: var(--neo-vao);
+  height: var(--alt-cabecalho);
+  padding: 0 var(--neo-vao);
   background: var(--bg-neo);
-  -webkit-app-region: drag;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-.topbar .ui-botao,
-.root-branch {
-  -webkit-app-region: no-drag;
+.topbar-inicio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 78px; /* botões do macOS (terminam em 76 px) */
+}
+
+/* Logo e "Abrir pasta" não encolhem; nome da pasta e branch dividem o que sobra (FaixaPasta). */
+.topbar-inicio > :not(.topbar-pasta) {
+  flex: none;
+}
+
+.topbar-pasta {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Em tela cheia os botões do macOS somem. */
+.topbar-cheia .topbar-inicio {
+  padding-left: 8px;
+}
+
+.view-switch {
+  display: flex;
+  grid-column: 2;
+  width: 380px;
+}
+
+.view-switch > * {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 1099px) {
+  .view-switch {
+    width: 260px;
+  }
 }
 
 .root-name,
 .root-branch {
   display: flex;
+  flex: 0 1 auto;
   min-width: 0;
   white-space: nowrap;
+}
+
+.root-branch-fixa {
+  flex: none;
+}
+
+.root-branch-icone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ui-alt-p);
+  height: var(--ui-alt-p);
+  border-radius: var(--neo-r-chip);
+  box-shadow: var(--neo-elevado-pequeno);
 }
 
 .statusbar {
@@ -36,7 +96,7 @@
   align-items: center;
   gap: 8px;
   height: var(--ui-alt-p);
-  padding: 0 12px;
+  padding: 0 calc(var(--neo-vao) * 2);
   background: var(--bg-neo);
   color: var(--text-muted);
   font-size: var(--ui-texto-p);
@@ -47,23 +107,6 @@
   display: flex;
   flex: 1 1 0;
   min-width: 0;
-}
-
-/* ----- Seletor de visões, centralizado na janela inteira (posição calculada no App) ----- */
-
-.view-bar {
-  flex: none;
-  height: var(--alt-cabecalho);
-}
-
-.view-switch {
-  position: fixed;
-  top: var(--bar-h);
-  z-index: 31;
-  display: flex;
-  align-items: center;
-  height: var(--alt-cabecalho);
-  transform: translateX(-50%);
 }
 
 /* ----- Rodapé: Comandos, Novo terminal e Ajustes ----- */
@@ -110,8 +153,10 @@
 .abas {
   display: flex;
   flex: none;
+  align-items: center;
   min-width: 0;
-  padding: 6px 10px;
+  height: var(--alt-cabecalho);
+  padding: 0 10px;
 }
 
 .abas-trilho {
@@ -434,6 +479,8 @@
 
 .graph-head {
   display: flex;
+  flex: none;
+  height: var(--alt-cabecalho);
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -466,9 +513,9 @@
 
 .graph-stage {
   border: 0;
-  border-radius: var(--neo-r-card);
+  border-radius: var(--neo-r-quadrado);
   background: var(--bg-neo);
-  box-shadow: var(--neo-elevado);
+  box-shadow: var(--neo-afundado);
 }
 
 .graph-scroll {

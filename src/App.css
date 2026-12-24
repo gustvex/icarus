@@ -30,11 +30,6 @@
   /* Controles nativos (barras de rolagem, campos) também em modo escuro. */
   color-scheme: dark;
 
-  /* Vidro líquido: camadas translúcidas com brilho na borda de cima. */
-  --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.03));
-  --glass-line: rgba(255, 255, 255, 0.11);
-  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.2);
-  --glass-blur: blur(22px) saturate(170%);
   /* Modais e popovers 100% opacos (item 4): cor sólida, sem transparência nem desfoque. */
   --modal-solid: var(--bg-1);
   --modal-line: var(--border);
@@ -120,9 +115,9 @@ code {
 
 .brand {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 8px;
-  margin-right: 16px;
   letter-spacing: 0.02em;
 }
 
@@ -146,11 +141,6 @@ code {
   gap: 12px;
   padding: 32px;
   text-align: center;
-  background: radial-gradient(
-    circle at 50% 40%,
-    color-mix(in srgb, var(--text-strong) 6%, transparent),
-    transparent 58%
-  );
 }
 
 .welcome .icarus-mark {
@@ -184,16 +174,17 @@ code {
   font: inherit;
   font-size: var(--ui-texto-p);
   color: var(--text-muted);
-  border: 1px solid var(--border);
   border-radius: var(--neo-r-chip-letra);
   padding: 0 5px;
 }
 
+/* Três cartões sobre um fundo único. As larguras vêm do App.tsx. */
 .workspace {
   flex: 1;
   display: grid;
-  grid-template-columns: 240px 1fr 340px;
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
+  padding: 0 var(--neo-vao) var(--neo-vao);
 }
 
 /* Tela cheia do Grafo (botão no centro da aba): esconde arquivos, divisores e painel direito.
@@ -214,33 +205,28 @@ code {
 }
 
 .sidebar {
-  border-right: 1px solid var(--glass-line);
   /* Acima do terminal: o popover de Ajustes sai da barra lateral por cima da área de terminais. */
   position: relative;
   z-index: 45;
 }
 
-.panel {
-  border-left: 1px solid var(--glass-line);
-}
-
 /* Divisórias arrastáveis entre as três colunas. */
+/* O próprio vão entre os cartões é a área de arrastar. */
 .col-split {
   position: relative;
   z-index: 3;
-  width: 6px;
   cursor: col-resize;
-  flex: none;
 }
 
 .col-split:hover::after,
 .col-split:active::after {
   content: "";
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 2px;
+  top: var(--neo-r-coluna);
+  bottom: var(--neo-r-coluna);
+  left: calc(50% - 1px);
   width: 2px;
+  border-radius: var(--neo-r-chip-letra);
   background: var(--accent);
   opacity: 0.6;
 }
@@ -270,7 +256,10 @@ code {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--bg-1);
+  border-radius: var(--neo-r-coluna);
+  box-shadow: var(--neo-sombra-coluna);
+  background: var(--bg-neo);
+  overflow: hidden;
 }
 
 .view-body {
@@ -294,6 +283,8 @@ code {
 .editor {
   flex: 1;
   min-height: 0;
+  margin: 0 8px 8px;
+  border-radius: var(--neo-r-quadrado);
   overflow: hidden;
 }
 
@@ -326,16 +317,13 @@ code {
   height: 100%;
   min-height: 0;
   min-width: 0;
-  padding: 10px 14px;
+  padding: 0 10px 10px;
 }
 
 .graph-stage {
   position: relative;
   flex: 1;
   min-height: 0;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.16);
-  border: 1px solid var(--border);
   overflow: hidden;
 }
 
@@ -469,8 +457,8 @@ kbd {
   flex: none;
   padding: 1px 6px;
   border-radius: var(--neo-r-chip-letra);
-  border: 1px solid var(--border);
-  background: var(--bg-3);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-afundado);
   color: var(--text-muted);
   font-family: ui-monospace, Menlo, monospace;
   font-size: var(--ui-texto-p);

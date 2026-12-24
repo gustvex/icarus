@@ -166,11 +166,51 @@ function varrer() {
     const r = e.getBoundingClientRect();
     return `x${Math.round(r.left)} cy${Math.round(r.top + r.height / 2)} ${Math.round(r.width)}x${Math.round(r.height)}`;
   };
+  // Centro vertical de cada item da faixa e dos três cabeçalhos: dentro de cada linha, no máximo 1 px.
+  const linhaDe = (rotulo, itens) => {
+    const vistos = [];
+    for (const [n, sel] of itens) {
+      const e = [...document.querySelectorAll(sel)].find((x) => x.getClientRects().length);
+      if (!e) continue;
+      const r = e.getBoundingClientRect();
+      vistos.push([n, r.top + r.height / 2]);
+    }
+    if (!vistos.length) return;
+    const ys = vistos.map((v) => v[1]);
+    const dif = Math.max(...ys) - Math.min(...ys);
+    achados.push(`eixo  ${rotulo}  dif=${dif.toFixed(1)}  ${vistos.map(([n, y]) => `${n}=${y.toFixed(1)}`).join(" ")}`);
+  };
+  linhaDe("faixa", [
+    ["logo", ".topbar .icarus-mark"], ["Icarus", ".topbar .brand"], ["abrirPasta", ".topbar-inicio .ui-botao"],
+    ["pasta", ".root-name"], ["branch", ".root-branch .ui-chip"], ["menu", ".view-switch [role=tablist]"],
+  ]);
+  linhaDe("cabecalhos", [
+    ["arquivosTitulo", ".sidebar-top .pane-title"], ["recolherEsq", ".sidebar-top button"],
+    ["abasArquivo", ".view:not(.hidden) .abas-trilho"], ["abasTerminal", ".view:not(.hidden) .term-bar [role=tablist]"],
+    ["grafo", ".view:not(.hidden) .graph-head [role=tablist]"],
+    ["menuDireita", ".panel-top [role=tablist]"], ["recolherDir", ".panel-top button[aria-expanded]"],
+  ]);
+  const naFaixa = [...document.querySelectorAll(".topbar .icarus-mark, .brand, .topbar-inicio .ui-botao, .root-name, .root-branch, .view-switch [role=tablist]")]
+    .filter((e) => e.getClientRects().length && !e.matches(".brand"))
+    .map((e) => e.getBoundingClientRect())
+    .sort((a, b) => a.left - b.left);
+  const marca = document.querySelector(".brand")?.getBoundingClientRect();
+  if (marca && naFaixa.length > 1) {
+    const vaos = naFaixa.slice(1).map((r, i) => r.left - (i === 0 ? marca.right : naFaixa[i].right));
+    const rotulos = [...document.querySelectorAll(".root-name .ui-corte, .root-branch .ui-corte")].map((e) => `${e.textContent.slice(0, 8)}=${e.clientWidth}px`);
+    achados.push(`faixa  vaoMin=${Math.min(...vaos).toFixed(1)}  ${rotulos.join(" ")}  abas=${[...document.querySelectorAll(".view-switch [role=tablist] [role=tab]")].map((e) => e.textContent.trim()).join("|")}`);
+  }
+  // Bordas visíveis que sobraram (o visual novo usa sombra, não linha).
+  for (const e of document.querySelectorAll("body *")) {
+    if (!e.getClientRects().length || e.closest(".cm-editor, .xterm")) continue;
+    const c = getComputedStyle(e);
+    const lados = ["Top", "Right", "Bottom", "Left"].filter((l) => parseFloat(c[`border${l}Width`]) > 0 && c[`border${l}Style`] !== "none" && !/, 0\)$|transparent/.test(c[`border${l}Color`]));
+    if (lados.length) achados.push(`borda  ${e.tagName.toLowerCase()}.${[...e.classList].join(".")}  ${lados.join("+")}`);
+  }
   const medidas = {
     colunas: document.querySelector(".workspace:not(.hidden)")?.style.gridTemplateColumns,
     topoEsquerda: caixa(".sidebar-top button"),
-    topoCentro: caixa(".view-switch [role=tablist], .view-switch > *"),
-    topoDireita: caixa(".panel-top > *"),
+    topoDireita: caixa(".panel-top button[aria-expanded]"),
     seletorGrafo: caixa(".graph-head [role=tablist]"),
     telaCheia: caixa(".graph-head button", "Tela cheia"),
   };
@@ -285,6 +325,12 @@ try {
     ["claude", async () => aba("^Claude")],
     ["ajustes", async () => clicar("button", "^Ajustes$")],
     ["temas", async () => { await clicar("button", "^Ajustes$"); await clicar("button", "^Temas"); }],
+    ["temas-fim", async () => {
+      await clicar("button", "^Ajustes$");
+      await clicar("button", "^Temas");
+      await rodar(`document.querySelectorAll(".theme-list, .theme-detail").forEach((e) => (e.scrollTop = e.scrollHeight))`);
+      await sleep(350);
+    }],
     ["comandos", async () => clicar("button", "^Lista de comandos$")],
     ["comando-git-painel-recolhido", async () => {
       await clicar("button", "^Minimizar (o )?painel");
@@ -293,9 +339,28 @@ try {
     }],
     ["coluna-esquerda-maxima", async () => { await aba("^Grafo"); await arrastar(0, janela - 5); }],
     ["coluna-direita-maxima", async () => { await aba("^Grafo"); await arrastar(1, 5); }],
+    // Menu mais largo ("Terminais · 12"): doze terminais abertos, para medir o que sobra à esquerda.
+    ["doze-terminais", async () => {
+      await aba("^Terminais");
+      await rodar(`localStorage.setItem("minicode.termChoice", '{"model":"shell"}')`);
+      await clicar("button", "Terminal simples");
+      for (let i = 1; i < 12; i++) await clicar("button", "^Novo terminal$");
+      await rodar(`localStorage.removeItem("minicode.termChoice")`);
+    }],
     ["grafo-sem-git", async () => aba("^Grafo"), "sem-git"],
     ["worktrees-sem-git", async () => { await aba("^Grafo"); await aba("^Worktrees"); }, "sem-git"],
     ["boas-vindas", async () => {}, "vazio"],
+    ["recolhidas-editor", async () => {
+      await aba("^Editor");
+      await clicar("button", "^Minimizar barra de arquivos$");
+      await clicar("button", "^Minimizar (o )?painel");
+    }],
+    ["recolhidas-terminais", async () => {
+      await aba("^Terminais");
+      await clicar("button", "Terminal simples");
+      await clicar("button", "^Minimizar barra de arquivos$");
+      await clicar("button", "^Minimizar (o )?painel");
+    }],
     ["barras-recolhidas", async () => {
       await aba("^Grafo");
       await clicar("button", "^Minimizar barra de arquivos$");

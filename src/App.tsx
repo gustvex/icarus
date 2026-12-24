@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -7,6 +7,7 @@ import CodeMirror from "@uiw/react-codemirror";
 import { FileTree } from "./FileTree";
 import { SidePanel, type PanelTab } from "./SidePanel";
 import { PainelIcon } from "./PainelIcone";
+import { semGit } from "./semGit";
 import { UsageRing } from "./UsagePanel";
 import { BranchGraph } from "./BranchGraph";
 import { TerminalLauncher, TerminalSurface, type TermInfo } from "./Terminals";
@@ -20,12 +21,13 @@ import { ThemesScreen } from "./ThemesScreen";
 import { useThemeState } from "./themes";
 import { IcarusMark } from "./Brand";
 import { Welcome } from "./Welcome";
-import { Icon } from "./Icons";
+import { FolderIcon, Icon } from "./Icons";
+import { FaixaPasta } from "./FaixaPasta";
 import { isShortcut, type CommandId } from "./commands";
 import { CommandPalette } from "./CommandPalette";
 import { AbasArquivos } from "./AbasArquivos";
 import { RodapeAjustes, type AskMode } from "./RodapeAjustes";
-import { Botao, BotaoIcone, Chip, Dica, MenuSegmentado, TextoCortavel } from "./ui";
+import { Botao, BotaoIcone, MenuSegmentado, TextoCortavel } from "./ui";
 import { gravarArquivo, naoSalvos } from "./arquivosAbertos";
 import { useModalNaoSalvo } from "./ModalNaoSalvo";
 import "./App.css";
@@ -45,8 +47,11 @@ const COL_RIGHT_KEY = "minicode.colRight";
 const COL_LEFT_MIN = 200;
 const COL_RIGHT_MIN = 260;
 /** O centro nunca fica menor que isto: as barras encolhem (até os mínimos) para dar espaço. */
-const CENTER_MIN = 420;
-const DIVIDER_PX = 6;
+const CENTER_MIN = 400;
+/** Vão entre as colunas e até a borda da janela (o mesmo de --neo-vao); o vão do meio é a divisória. */
+const DIVIDER_PX = 10;
+/** Abaixo desta largura, a faixa do topo encolhe: "Abrir pasta" só com ícone e menu mais estreito. */
+const FAIXA_ESTREITA = 1100;
 
 // Barras laterais recolhíveis (design v3, telas 12 e 12b): recolhida fica com 48 px, só com ícones.
 const RAIL_PX = 48;
@@ -141,6 +146,20 @@ export default function App() {
     const medir = () => setLarguraJanela(window.innerWidth);
     window.addEventListener("resize", medir);
     return () => window.removeEventListener("resize", medir);
+  }, []);
+
+  // Em tela cheia do macOS os botões da janela somem, e o respiro deles na faixa também.
+  const [telaCheiaDoMac, setTelaCheiaDoMac] = useState(false);
+  useEffect(() => {
+    if (!("__TAURI_INTERNALS__" in window)) return; // no navegador não há janela do Tauri
+    const conferir = () =>
+      getCurrentWindow()
+        .isFullscreen()
+        .then((cheia) => setTelaCheiaDoMac(cheia === true))
+        .catch(() => setTelaCheiaDoMac(false));
+    conferir();
+    window.addEventListener("resize", conferir);
+    return () => window.removeEventListener("resize", conferir);
   }, []);
 
   // Refs para usar o valor mais recente dentro de atalhos e eventos.
@@ -422,11 +441,12 @@ export default function App() {
     if (!ws) return;
     const other = side === "left" ? rightPx : leftPx;
     const min = side === "left" ? COL_LEFT_MIN : COL_RIGHT_MIN;
-    const maxWidth = ws.width - other - CENTER_MIN - DIVIDER_PX * 2;
+    const maxWidth = ws.width - other - CENTER_MIN - DIVIDER_PX * 4;
     let width = side === "left" ? leftPx : rightPx;
     setArrastada(side);
     const move = (ev: PointerEvent) => {
-      const raw = side === "left" ? ev.clientX - ws.left : ws.right - ev.clientX;
+      // O ponteiro fica no meio da divisória: desconta a margem da janela e meio vão.
+      const raw = (side === "left" ? ev.clientX - ws.left : ws.right - ev.clientX) - DIVIDER_PX * 1.5;
       width = Math.round(Math.min(Math.max(raw, min), Math.max(maxWidth, min)));
       if (side === "left") setColLeft(width);
       else setColRight(width);
@@ -576,27 +596,16 @@ export default function App() {
   }, []);
 
   // Largura da coluna: 48 px recolhida (sem divisória arrastável), senão a escolhida, encolhida se preciso.
-  const splitLeftPx = sidebarCollapsed ? 0 : DIVIDER_PX;
-  const splitRightPx = panelCollapsed ? 0 : DIVIDER_PX;
+  // O vão existe nos dois casos; a margem das duas bordas da janela sai do total.
   const [leftPx, rightPx] = encolherColunas(
-    larguraJanela,
+    larguraJanela - DIVIDER_PX * 2,
     sidebarCollapsed ? RAIL_PX : colLeft,
     panelCollapsed ? RAIL_PX : colRight,
     sidebarCollapsed ? 0 : colLeft - COL_LEFT_MIN,
     panelCollapsed ? 0 : colRight - COL_RIGHT_MIN,
-    splitLeftPx + splitRightPx,
+    DIVIDER_PX * 2,
     arrastada,
   );
-
-  // O seletor de visões fica no centro da janela; se as barras deixam pouco espaço ali, no centro da coluna.
-  const livreE = fullGraph ? 0 : leftPx + splitLeftPx;
-  const livreD = fullGraph ? 0 : rightPx + splitRightPx;
-  const naJanela = larguraJanela - 2 * Math.max(livreE, livreD) - 16;
-  const centrarNaJanela = naJanela >= 300;
-  const seletor: CSSProperties = {
-    left: centrarNaJanela ? larguraJanela / 2 : livreE + (larguraJanela - livreE - livreD) / 2,
-    width: Math.min(420, centrarNaJanela ? naJanela : larguraJanela - livreE - livreD - 16),
-  };
 
   const views: { id: View; rotulo: string; icone: ReactNode }[] = [
     { id: "editor", rotulo: "Editor", icone: <Icon name="editor" /> },
@@ -631,26 +640,31 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="topbar">
-        <strong className="brand">
-          <IcarusMark size={24} />
-          Icarus
-        </strong>
-        <Botao tamanho="p" onClick={openFolder}>
-          Abrir pasta
-        </Botao>
-        <div className="root-name">
-          {root ? (
-            <Dica texto={root} bloco>
-              <span className="ui-corte">{rootName}</span>
-            </Dica>
+      {/* Faixa única: é a barra da janela (Overlay), então arrasta a janela; os botões continuam clicáveis. */}
+      <header className={`topbar${telaCheiaDoMac ? " topbar-cheia" : ""}`} data-tauri-drag-region="deep">
+        <div className="topbar-inicio">
+          <strong className="brand">
+            <IcarusMark size={24} />
+            Icarus
+          </strong>
+          {larguraJanela < FAIXA_ESTREITA ? (
+            <BotaoIcone
+              rotulo="Abrir pasta"
+              dica={root ? `Abrir pasta (aberta: ${rootName})` : "Abrir pasta"}
+              tamanho="p"
+              icone={<FolderIcon open />}
+              onClick={openFolder}
+            />
           ) : (
-            <span className="muted">Nenhuma pasta aberta</span>
+            <Botao tamanho="p" onClick={openFolder}>
+              Abrir pasta
+            </Botao>
           )}
+          <FaixaPasta root={root} nome={rootName ?? ""} branch={branch} />
         </div>
-        {root && branch && (
-          <div className="root-branch">
-            <Chip texto={branch} icone={<Icon name="graph" />} />
+        {root && (
+          <div className="view-switch">
+            <MenuSegmentado rotulo="Visões" itens={views} valor={view} onMudar={setView} />
           </div>
         )}
       </header>
@@ -664,7 +678,7 @@ export default function App() {
           gridTemplateColumns:
             fullGraph
               ? "minmax(0, 1fr)"
-              : `${leftPx}px ${splitLeftPx}px minmax(${CENTER_MIN}px, 1fr) ${splitRightPx}px ${rightPx}px`,
+              : `${leftPx}px ${DIVIDER_PX}px minmax(${CENTER_MIN}px, 1fr) ${DIVIDER_PX}px ${rightPx}px`,
         }}
       >
         <aside className={`sidebar${sidebarCollapsed ? " collapsed" : ""}`}>
@@ -703,11 +717,6 @@ export default function App() {
         />
 
         <main className="editor-area">
-          <div className="view-switch" style={seletor}>
-            <MenuSegmentado rotulo="Visões" itens={views} valor={view} onMudar={setView} />
-          </div>
-          <div className="view-bar" />
-
           <div className="view-body">
             <div className={`view ${view === "editor" ? "" : "hidden"}`}>
               {files.length > 0 && (
@@ -776,7 +785,8 @@ export default function App() {
           root={root}
           version={treeVersion}
           activeFile={active}
-          onStatus={setStatus}
+          // Pasta sem repositório: o erro cru do git não vai para a barra de baixo.
+          onStatus={(msg) => setStatus(semGit(msg) ? "Esta pasta não usa Git." : msg)}
           tab={panelTab}
           onTab={setPanelTab}
           recolhido={panelCollapsed}

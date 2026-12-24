@@ -3,6 +3,8 @@
 
 .sidebar {
   background: var(--bg-neo);
+  border-radius: var(--neo-r-coluna);
+  box-shadow: var(--neo-sombra-coluna);
 }
 
 /* Faixa do topo: título "Arquivos" à esquerda e o botão de recolher/abrir à direita. */
@@ -33,16 +35,13 @@
   pointer-events: none;
 }
 
-/* Lista de arquivos: cartão afundado com cantos grandes. Ocupa o resto da barra. */
+/* Lista de arquivos: direto no cartão da coluna. Ocupa o resto da barra. */
 .sidebar .files-pane {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  margin: 0 10px 6px;
-  padding: 6px 4px;
-  border-radius: var(--neo-r-card);
-  box-shadow: var(--neo-afundado);
+  padding: 0 6px;
   overflow: hidden;
 }
 
