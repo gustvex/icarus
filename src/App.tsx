@@ -270,7 +270,7 @@ export default function App() {
     const forma = papel ? formaPadrao("orquestrador") : formaPadrao(isShell(model) ? "shell" : "claude");
     try {
       await invoke("term_open", { id, model, effort });
-      setTerms((prev) => [...prev, { id, model, effort, ended: false, forma, papel }]);
+      setTerms((prev) => [...prev, { id, model, effort, ended: false, forma, papel, pasta: root ?? "" }]);
       // O terminal novo entra como aba em segundo plano; a tela só muda quando o usuário clica nela.
       setActiveTermId((cur) => cur ?? id);
       setView("terminals");
@@ -280,7 +280,7 @@ export default function App() {
     } catch (e) {
       setStatus(String(e));
     }
-  }, []);
+  }, [root]);
 
   // "+" e Ctrl+`: usam a escolha salva. Sem escolha salva, pergunta antes de abrir.
   const requestTerminal = useCallback(() => {
@@ -362,9 +362,11 @@ export default function App() {
       setActiveTermId((cur) => (cur === term.id ? null : cur));
       return;
     }
-    setTerms((prev) => prev.map((t) => (t.id === term.id ? { ...t, id: newId, model, effort, ended: false } : t)));
+    setTerms((prev) => prev.map((t) => (t.id === term.id ? { ...t, id: newId, model, effort, ended: false, pasta: root ?? t.pasta } : t)));
     setActiveTermId((cur) => (cur === term.id ? newId : cur));
-    setStatus(`Terminal reaberto com Claude ${modelName(model)} · ${effortName(effort)}.`);
+    setStatus(
+      isShell(model) ? "Terminal comum reaberto." : `Terminal reaberto com Claude ${modelName(model)} · ${effortName(effort)}.`,
+    );
   };
 
   // Troca o modelo. Com a sessão aberta, envia "/model <id>": a conversa continua.
@@ -388,12 +390,18 @@ export default function App() {
     if (!term || term.effort === effort) return;
     if (!term.ended) {
       const sure = await ask(
-        `Trocar o esforço para ${effortName(effort)} reabre este terminal. A conversa atual será perdida. Continuar?`,
+        `Trocar o esforço para ${effortName(effort)} reabre este terminal${term.pasta !== root ? " na pasta aberta agora" : ""}. A conversa atual será perdida. Continuar?`,
         { title: "Icarus", kind: "warning" },
       );
       if (!sure) return;
     }
     await reopenTerminal(term, term.model, effort);
+  };
+
+  // Terminal encerrado: abre de novo, com o mesmo modelo e esforço, no mesmo lugar.
+  const reopenEnded = (id: string) => {
+    const term = terms.find((t) => t.id === id);
+    if (term?.ended) reopenTerminal(term, term.model, term.effort);
   };
 
   // Marca o terminal como encerrado quando o processo do Claude Code termina.
@@ -790,6 +798,8 @@ export default function App() {
                 onChangeEffort={changeEffort}
                 onOpenOrquestrador={() => openTerminal(ORQUESTRADOR_MODEL, ORQUESTRADOR_EFFORT, "orquestrador")}
                 onOpenSimples={() => openTerminal(SHELL_MODEL, "")}
+                onReopen={reopenEnded}
+                pastaAtual={root}
               />
             </div>
 

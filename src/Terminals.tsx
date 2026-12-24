@@ -10,6 +10,7 @@ import {
   DEFAULT_MODEL,
   EFFORTS,
   MODELS,
+  SHELL_MODEL,
   effortName,
   isShell,
   modelName,
@@ -29,6 +30,8 @@ export type TermInfo = {
   ended: boolean;
   forma: Forma;
   papel?: "orquestrador";
+  /** Pasta em que o processo roda (a que estava aberta quando ele nasceu). */
+  pasta: string;
 };
 
 export function TerminalPane({ id, active }: { id: string; active: boolean }) {
@@ -104,6 +107,8 @@ type SurfaceProps = {
   onChangeEffort: (id: string, effort: string) => void;
   onOpenOrquestrador: () => void;
   onOpenSimples: () => void;
+  onReopen: (id: string) => void;
+  pastaAtual: string | null;
 };
 
 /* ----- Estado de cada terminal (design v2, itens 2 e 3) ----- */
@@ -194,6 +199,31 @@ const CORES_FILHOS = ["var(--info)", "var(--success)", "var(--accent)", "var(--t
 
 const nomeDe = (s: TermInfo) => (s.papel === "orquestrador" ? "orquestrador" : sessionName(s.model));
 
+const nomePasta = (caminho: string) => caminho.split("/").filter(Boolean).pop() ?? caminho;
+
+/** Faixa sob o cabeçalho: terminal rodando em outra pasta (M8) e sessão encerrada, com reabrir (B5). */
+function AvisoPainel({ s, pastaAtual, onReopen }: { s: TermInfo; pastaAtual: string | null; onReopen: (id: string) => void }) {
+  const outra = s.pasta !== pastaAtual;
+  if (!outra && !s.ended) return null;
+  const texto = !outra
+    ? "Sessão encerrada."
+    : `${s.ended ? "Encerrado. Rodava" : "Rodando"} em outra pasta: ${nomePasta(s.pasta)}`;
+  return (
+    <div className="term-aviso">
+      <span className="term-aviso-texto">
+        <Dica texto={outra ? `${texto}\n${s.pasta}` : texto} focavel bloco>
+          <span className="ui-corte">{texto}</span>
+        </Dica>
+      </span>
+      {s.ended && (
+        <Botao tamanho="p" onClick={() => onReopen(s.id)}>
+          {outra ? "Reabrir aqui" : "Reabrir"}
+        </Botao>
+      )}
+    </div>
+  );
+}
+
 /** Estado vazio (tela 09 com os botões da 11b): só o mascote, o texto e as duas ações. */
 function TerminalVazio({ onOrquestrador, onSimples }: { onOrquestrador: () => void; onSimples: () => void }) {
   return (
@@ -270,9 +300,11 @@ function AbasTerminais({
   abas,
   visivelId,
   estados,
+  pastaAtual,
   onEscolher,
   onClose,
 }: {
+  pastaAtual: string | null;
   abas: TermInfo[];
   visivelId: string | null;
   estados: Record<string, Estado>;
@@ -340,7 +372,7 @@ function AbasTerminais({
             const soIcone = compacta && !ativa;
             return (
               <span key={s.id} role="presentation" className={`term-aba${ativa ? " ativa" : ""}`}>
-                <Dica texto={soIcone ? name : ""}>
+                <Dica texto={s.pasta !== pastaAtual ? `${name}\nRodando em ${s.pasta}` : soIcone ? name : ""}>
                   <button
                     type="button"
                     role="tab"
@@ -382,6 +414,8 @@ export function TerminalSurface({
   onChangeEffort,
   onOpenOrquestrador,
   onOpenSimples,
+  onReopen,
+  pastaAtual,
 }: SurfaceProps) {
   const vida = useVida(sessions);
   const orquestrador = sessions.find((s) => s.papel === "orquestrador");
@@ -407,6 +441,7 @@ export function TerminalSurface({
           abas={abas}
           visivelId={visivelId}
           estados={vida.estados}
+          pastaAtual={pastaAtual}
           onEscolher={escolher}
           onClose={onClose}
         />
@@ -439,6 +474,7 @@ export function TerminalSurface({
                       onClose={onClose}
                     />
                   </header>
+                  <AvisoPainel s={s} pastaAtual={pastaAtual} onReopen={onReopen} />
                   <div className="term-slot">
                     <TerminalPane id={s.id} active={visivel} />
                   </div>
@@ -482,6 +518,7 @@ export function TerminalSurface({
                         </div>
                         <div className="orq-cartao-modelo">
                           {isShell(s.model) ? "Sem modelo" : effortName(s.effort)}
+                          {s.pasta !== pastaAtual && ` · em ${nomePasta(s.pasta)}`}
                         </div>
                         <Dica texto={linha} soCortado bloco>
                           <span className="orq-ultima ui-corte">{linha || "Sem saída ainda"}</span>
@@ -533,8 +570,10 @@ type LauncherProps = {
   onConfirm: (model: string, effort: string) => void;
 };
 
+const OPCOES = [...MODELS, { id: SHELL_MODEL, name: "Terminal comum" }];
+
 /**
- * Modal com duas listas: modelo, depois esforço. Setas movem a linha destacada,
+ * Modal com duas listas: modelo (ou terminal comum, que abre direto), depois esforço. Setas movem a linha destacada,
  * Enter confirma e segue; Esc cancela. Nada é digitado.
  */
 export function TerminalLauncher({ onCancel, onConfirm }: LauncherProps) {
@@ -542,11 +581,13 @@ export function TerminalLauncher({ onCancel, onConfirm }: LauncherProps) {
   const [index, setIndex] = useState(() => Math.max(0, MODELS.findIndex((m) => m.id === DEFAULT_MODEL)));
   const [model, setModel] = useState("");
 
-  const items = step === 0 ? MODELS : EFFORTS;
+  const items = step === 0 ? OPCOES : EFFORTS;
 
   const pick = (i: number) => {
     if (step === 0) {
-      setModel(MODELS[i].id);
+      // O terminal comum não tem modelo nem esforço: abre direto.
+      if (isShell(OPCOES[i].id)) return onConfirm(SHELL_MODEL, "");
+      setModel(OPCOES[i].id);
       setStep(1);
       setIndex(Math.max(0, EFFORTS.findIndex((e) => e.id === DEFAULT_EFFORT)));
     } else {
@@ -577,7 +618,7 @@ export function TerminalLauncher({ onCancel, onConfirm }: LauncherProps) {
   return (
     <Modal
       aberto
-      titulo="Novo terminal com Claude Code"
+      titulo="Novo terminal"
       onFechar={onCancel}
       rodape={
         <>
@@ -588,7 +629,7 @@ export function TerminalLauncher({ onCancel, onConfirm }: LauncherProps) {
     >
       <div className="launch-corpo">
         <p className="ui-nota">
-          {step === 0 ? "1 de 2 · Escolha o modelo." : `2 de 2 · Escolha o esforço para ${modelName(model)}.`}
+          {step === 0 ? "Escolha um modelo do Claude Code ou o terminal comum." : `2 de 2 · Escolha o esforço para ${modelName(model)}.`}
         </p>
         <ChoiceList
           items={items}

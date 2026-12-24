@@ -188,6 +188,33 @@ button.term-aba-fechar:hover {
   }
 }
 
+/* Faixa sob o cabeçalho: outra pasta ou sessão encerrada. */
+.term-aviso {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: var(--ui-alt-m);
+  margin: 6px 10px 0;
+  padding: 4px 4px 4px 10px;
+  border-radius: var(--neo-r-item-menu);
+  box-shadow: var(--neo-afundado);
+  color: var(--neo-texto);
+  font-size: var(--ui-texto-p);
+}
+
+/* Sem espaço, o botão desce; o texto só corta se nem sozinho couber. */
+.term-aviso-texto {
+  flex: 1 0 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.term-aviso > .ui-botao {
+  margin-left: auto;
+}
+
 .term-slot {
   position: relative;
   flex: 1 1 auto;

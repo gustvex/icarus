@@ -82,7 +82,10 @@ export function PrCorner({
         />
       </header>
 
-      {error && (
+      {error && /not a git repository/i.test(error) && (
+        <p className="ui-nota">Esta pasta não usa Git, por isso não há pull requests.</p>
+      )}
+      {error && !/not a git repository/i.test(error) && (
         <Dica texto={error} focavel bloco>
           <p className="ui-nota ui-nota-erro">PRs indisponíveis. Confira o GitHub CLI (gh).</p>
         </Dica>
