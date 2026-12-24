@@ -61,10 +61,6 @@ const readWidth = (key: string, fallback: number, min: number): number => {
 // Id único de terminal (letras e números, aceito pelo backend).
 const makeTermId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-/** Orquestrador: Claude Opus 5.6 com esforço Muito alto (xhigh), o mesmo do predefinido "Opus 5.6 · Muito alto". */
-const ORQUESTRADOR_MODEL = "claude-opus-5-6";
-const ORQUESTRADOR_EFFORT = "xhigh";
-
 /** Nome da branch atual, lido da primeira linha de `git status --branch` ("## main...origin/main"). */
 function parseBranch(raw: string): string | null {
   const first = raw.split("\n")[0] ?? "";
@@ -120,8 +116,9 @@ export default function App() {
   const fullGraph = graphFull && view === "graph";
   const [terms, setTerms] = useState<TermInfo[]>([]);
   const [activeTermId, setActiveTermId] = useState<string | null>(null);
-  // Perguntas de modelo e esforço abertas: sem escolha salva, ou quando o usuário pede outra.
-  const [asking, setAsking] = useState(false);
+  // Perguntas de modelo e esforço abertas (sem escolha salva, ou quando o usuário pede outra).
+  // O valor diz se o terminal que sair delas vem para a frente.
+  const [asking, setAsking] = useState<"frente" | "fundo" | null>(null);
   const [askMode, setAskMode] = useState<AskMode>(readAskMode);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [palette, setPalette] = useState(false);
@@ -291,14 +288,15 @@ export default function App() {
   // ----- Terminais -----
 
   // Abre um terminal ao lado do editor, com o modelo e o esforço dados.
-  const openTerminal = useCallback(async (model: string, effort: string, papel?: "orquestrador") => {
+  const openTerminal = useCallback(async (model: string, effort: string, naFrente = false) => {
     const id = makeTermId();
-    const forma = papel ? formaPadrao("orquestrador") : formaPadrao(isShell(model) ? "shell" : "claude");
+    const forma = formaPadrao(isShell(model) ? "shell" : "claude");
     try {
       await invoke("term_open", { id, model, effort });
-      setTerms((prev) => [...prev, { id, model, effort, ended: false, forma, papel, pasta: root ?? "" }]);
-      // O terminal novo entra como aba em segundo plano; a tela só muda quando o usuário clica nela.
-      setActiveTermId((cur) => cur ?? id);
+      setTerms((prev) => [...prev, { id, model, effort, ended: false, forma, pasta: root ?? "" }]);
+      // Na frente (Ctrl+`), a aba nova vira a ativa e o TerminalPane pega o foco ao montar.
+      // No "+", ela entra em segundo plano e só vira ativa se não houver outra.
+      setActiveTermId((cur) => (naFrente ? id : (cur ?? id)));
       setView("terminals");
       setStatus(
         isShell(model) ? "Terminal comum aberto." : `Terminal aberto com Claude ${modelName(model)} · ${effortName(effort)}.`,
@@ -308,27 +306,34 @@ export default function App() {
     }
   }, [root]);
 
-  // "+" e Ctrl+`: usam a escolha salva. Sem escolha salva, pergunta antes de abrir.
-  const requestTerminal = useCallback(() => {
-    if (!root) return;
-    const choice = loadChoice();
-    if (choice) openTerminal(choice.model, choice.effort);
-    else setAsking(true);
-  }, [root, openTerminal]);
+  // Usa a escolha salva. Sem escolha salva, pergunta antes de abrir.
+  const abrirComEscolha = useCallback(
+    (naFrente: boolean) => {
+      if (!root) return;
+      const choice = loadChoice();
+      if (choice) openTerminal(choice.model, choice.effort, naFrente);
+      else setAsking(naFrente ? "frente" : "fundo");
+    },
+    [root, openTerminal],
+  );
+  // "+" e barra lateral. Sem argumentos: são usadas direto como onClick.
+  const requestTerminal = useCallback(() => abrirComEscolha(false), [abrirComEscolha]);
+  // Ctrl+` e "Novo terminal" dos Comandos.
+  const novoTerminalNaFrente = useCallback(() => abrirComEscolha(true), [abrirComEscolha]);
 
-  // Pergunta de novo (comando "Novo terminal com outra escolha..."). Só abre com resposta.
+  // Pergunta de novo (comando "Novo terminal com outra escolha..." e tela Terminais vazia).
   const askNewChoice = useCallback(() => {
-    if (root) setAsking(true);
+    if (root) setAsking("fundo");
   }, [root]);
 
   // Resposta das perguntas: guarda a escolha e abre o terminal.
   const confirmChoice = useCallback(
     (model: string, effort: string) => {
       saveChoice({ model, effort });
-      setAsking(false);
-      openTerminal(model, effort);
+      setAsking(null);
+      openTerminal(model, effort, asking === "frente");
     },
-    [openTerminal],
+    [openTerminal, asking],
   );
 
   const chooseMode = (mode: AskMode) => {
@@ -336,17 +341,21 @@ export default function App() {
     setAskMode(mode);
   };
 
-  // Atalho: Ctrl+` (o mesmo de VS Code) abre o fluxo de novo terminal.
+  // Atalho: Ctrl+` (o mesmo de VS Code) abre um terminal novo na frente.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isShortcut(e, "newTerminal")) {
         e.preventDefault();
-        requestTerminal();
+        // Com os Comandos abertos, eles fecham. Com outra janela aberta, o atalho espera:
+        // o terminal não deve pegar o foco atrás dela.
+        if (palette) setPalette(false);
+        else if (document.querySelector('[aria-modal="true"]')) return;
+        novoTerminalNaFrente();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [requestTerminal]);
+  }, [novoTerminalNaFrente, palette]);
 
   // Terminais sendo reabertos. A trava vale na hora (o estado só chega na próxima renderização)
   // e impede dois processos para a mesma aba.
@@ -516,7 +525,7 @@ export default function App() {
         if (activeRef.current) saveFile(activeRef.current);
         break;
       case "newTerminal":
-        requestTerminal();
+        novoTerminalNaFrente();
         break;
       case "newTerminalChoice":
         askNewChoice();
@@ -784,7 +793,7 @@ export default function App() {
                 onClose={closeTerminal}
                 onChangeModel={changeModel}
                 onChangeEffort={changeEffort}
-                onOpenOrquestrador={() => openTerminal(ORQUESTRADOR_MODEL, ORQUESTRADOR_EFFORT, "orquestrador")}
+                onNovoComEscolha={askNewChoice}
                 onOpenSimples={() => openTerminal(SHELL_MODEL, "")}
                 onReopen={reopenEnded}
                 pastaAtual={root}
@@ -844,9 +853,9 @@ export default function App() {
 
       {asking &&
         (askMode === "tela" ? (
-          <TerminalLauncher onCancel={() => setAsking(false)} onConfirm={confirmChoice} />
+          <TerminalLauncher onCancel={() => setAsking(null)} onConfirm={confirmChoice} />
         ) : (
-          <TerminalChooser onCancel={() => setAsking(false)} onDone={confirmChoice} />
+          <TerminalChooser onCancel={() => setAsking(null)} onDone={confirmChoice} />
         ))}
     </div>
   );

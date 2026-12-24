@@ -184,10 +184,9 @@ type Props = {
   titulo?: string;
 };
 
-/** Forma padrão de cada tipo de terminal: estrela para Claude, quadrado grafite para o zsh, hexágono para o orquestrador. */
-export function formaPadrao(tipo: "claude" | "shell" | "orquestrador"): Forma {
+/** Forma padrão de cada tipo de terminal: estrela para Claude, quadrado grafite para o zsh. */
+export function formaPadrao(tipo: "claude" | "shell"): Forma {
   if (tipo === "shell") return "quadrado-grafite";
-  if (tipo === "orquestrador") return "hexagono";
   return "estrela";
 }
 

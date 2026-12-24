@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
-import { atividadeDe, saiuComErro, subscribeTerm } from "./terminalBus";
+import { saiuComErro, subscribeTerm, ultimaSaidaDe } from "./terminalBus";
 import { currentTheme, subscribeTheme, terminalTheme } from "./themes";
 import {
   DEFAULT_EFFORT,
@@ -11,25 +11,23 @@ import {
   EFFORTS,
   MODELS,
   SHELL_MODEL,
-  effortName,
   isShell,
   modelName,
   sessionName,
 } from "./claudeOptions";
 import { ModelPicker } from "./ModelPicker";
 import { DesignIcon } from "./DesignIcon";
-import { Botao, BotaoIcone, Chip, Dica, ItemLista, Lista, Modal } from "./ui";
+import { Botao, BotaoIcone, Dica, ItemLista, Lista, Modal } from "./ui";
 import { Mascote, type Estado, type Forma } from "./Mascote";
 import "./Terminais.css";
 
-/** `forma` é o mascote deste terminal; `papel` marca o orquestrador (um só por vez, na primeira aba). */
+/** `forma` é o mascote deste terminal. */
 export type TermInfo = {
   id: string;
   model: string;
   effort: string;
   ended: boolean;
   forma: Forma;
-  papel?: "orquestrador";
   /** Pasta em que o processo roda (a que estava aberta quando ele nasceu). */
   pasta: string;
   /** Reabertura em andamento. */
@@ -109,7 +107,7 @@ type SurfaceProps = {
   onClose: (id: string) => void;
   onChangeModel: (id: string, model: string) => void;
   onChangeEffort: (id: string, effort: string) => void;
-  onOpenOrquestrador: () => void;
+  onNovoComEscolha: () => void;
   onOpenSimples: () => void;
   onReopen: (id: string) => void;
   pastaAtual: string | null;
@@ -124,26 +122,9 @@ const CONCLUIDO_MS = 4000;
 /** Intervalo de atualização do estado. */
 const TICK_MS = 500;
 
-type Vida = {
-  estados: Record<string, Estado>;
-  tempos: Record<string, string>;
-  linhas: Record<string, string>;
-};
-
-const VAZIA: Vida = { estados: {}, tempos: {}, linhas: {} };
-
-function rotuloTempo(ultimaSaida: number, agora: number): string {
-  if (ultimaSaida === 0) return "sem saída";
-  const min = Math.floor((agora - ultimaSaida) / 60000);
-  return min < 1 ? "há menos de 1 min" : `há ${min} min`;
-}
-
-/**
- * Estado, última linha e tempo de cada terminal, recalculados a cada 500 ms.
- * Só atualiza a tela quando algo muda de fato.
- */
-function useVida(sessions: TermInfo[]): Vida {
-  const [vida, setVida] = useState<Vida>(VAZIA);
+/** Estado de cada terminal, recalculado a cada 500 ms. Só atualiza a tela quando algo muda de fato. */
+function useEstados(sessions: TermInfo[]): Record<string, Estado> {
+  const [estados, setEstados] = useState<Record<string, Estado>>({});
   const sessoesRef = useRef(sessions);
   const anteriorRef = useRef<Record<string, Estado>>({});
   const concluidoAteRef = useRef<Record<string, number>>({});
@@ -155,16 +136,13 @@ function useVida(sessions: TermInfo[]): Vida {
   useEffect(() => {
     const tick = () => {
       const agora = Date.now();
-      const estados: Record<string, Estado> = {};
-      const tempos: Record<string, string> = {};
-      const linhas: Record<string, string> = {};
+      const proximo: Record<string, Estado> = {};
 
       for (const s of sessoesRef.current) {
-        const { ultimaSaida, ultimaLinha } = atividadeDe(s.id);
         let estado: Estado;
         if (s.ended) {
           estado = s.erro || saiuComErro(s.id) ? "erro" : "parado";
-        } else if (agora - ultimaSaida < ATIVO_MS) {
+        } else if (agora - ultimaSaidaDe(s.id) < ATIVO_MS) {
           estado = "trabalhando";
         } else {
           // Acabou de parar: mostra "concluido" por alguns segundos.
@@ -173,14 +151,11 @@ function useVida(sessions: TermInfo[]): Vida {
           }
           estado = (concluidoAteRef.current[s.id] ?? 0) > agora ? "concluido" : "parado";
         }
-        estados[s.id] = estado;
-        tempos[s.id] = rotuloTempo(ultimaSaida, agora);
-        linhas[s.id] = ultimaLinha;
+        proximo[s.id] = estado;
       }
 
-      anteriorRef.current = estados;
-      const proximo: Vida = { estados, tempos, linhas };
-      setVida((antes) => (JSON.stringify(antes) === JSON.stringify(proximo) ? antes : proximo));
+      anteriorRef.current = proximo;
+      setEstados((antes) => (JSON.stringify(antes) === JSON.stringify(proximo) ? antes : proximo));
     };
 
     tick();
@@ -188,20 +163,8 @@ function useVida(sessions: TermInfo[]): Vida {
     return () => clearInterval(id);
   }, []);
 
-  return vida;
+  return estados;
 }
-
-const ROTULO_ESTADO: Record<Estado, string> = {
-  trabalhando: "Trabalhando",
-  parado: "Parado",
-  concluido: "Concluído",
-  erro: "Erro",
-};
-
-/** Cores da bolinha dos cartões dos filhos, em ordem. */
-const CORES_FILHOS = ["var(--info)", "var(--success)", "var(--accent)", "var(--neo-texto-2)"];
-
-const nomeDe = (s: TermInfo) => (s.papel === "orquestrador" ? "orquestrador" : sessionName(s.model));
 
 const nomePasta = (caminho: string) => caminho.split("/").filter(Boolean).pop() ?? caminho;
 
@@ -235,19 +198,16 @@ function AvisoPainel({ s, pastaAtual, onReopen }: { s: TermInfo; pastaAtual: str
   );
 }
 
-/** Estado vazio (tela 09 com os botões da 11b): só o mascote, o texto e as duas ações. */
-function TerminalVazio({ onOrquestrador, onSimples }: { onOrquestrador: () => void; onSimples: () => void }) {
+/** Estado vazio (tela 09): o mascote, o texto e as duas ações. */
+function TerminalVazio({ onNovo, onSimples }: { onNovo: () => void; onSimples: () => void }) {
   return (
     <div className="term-vazio">
       <Mascote forma="quadrado-grafite" tamanho={96} />
       <h2 className="ui-titulo">Nenhum terminal aberto</h2>
-      <p>
-        O orquestrador divide a tarefa e abre os terminais filhos aqui embaixo. Você acompanha cada um pelas abas e
-        pelo editor ao lado.
-      </p>
+      <p>Abra o Claude Code ou um terminal simples.</p>
       <div className="term-vazio-acoes">
-        <Botao variante="primario" tamanho="g" className="term-vazio-principal" onClick={onOrquestrador}>
-          Abrir orquestrador
+        <Botao variante="primario" tamanho="g" onClick={onNovo}>
+          Novo terminal
         </Botao>
         <Botao tamanho="g" onClick={onSimples}>
           Terminal simples
@@ -271,7 +231,7 @@ function CabecalhoPainel({
   onChangeEffort: (id: string, effort: string) => void;
   onClose: (id: string) => void;
 }) {
-  const name = nomeDe(s);
+  const name = sessionName(s.model);
   return (
     <>
       <Mascote forma={s.forma} tamanho={24} estado={estado} />
@@ -326,7 +286,7 @@ function AbasTerminais({
   const regua = useRef<HTMLDivElement>(null);
   const lista = useRef<HTMLDivElement>(null);
   const [compacta, setCompacta] = useState(false);
-  const chave = abas.map(nomeDe).join("|");
+  const chave = abas.map((s) => sessionName(s.model)).join("|");
 
   // A régua invisível tem as abas completas: diz se os nomes cabem sem depender do que está na tela.
   useLayoutEffect(() => {
@@ -368,7 +328,7 @@ function AbasTerminais({
             <span key={s.id} className="term-aba">
               <span className="term-aba-nome">
                 <Mascote forma={s.forma} tamanho={20} variante="aba" />
-                <span>{nomeDe(s)}</span>
+                <span>{sessionName(s.model)}</span>
               </span>
               <span className="term-aba-fechar" />
             </span>
@@ -378,7 +338,7 @@ function AbasTerminais({
       {abas.length > 0 && (
         <div ref={lista} className="term-abas" role="tablist" aria-label="Terminais" onKeyDown={teclas}>
           {abas.map((s) => {
-            const name = nomeDe(s);
+            const name = sessionName(s.model);
             const ativa = s.id === visivelId;
             const soIcone = compacta && !ativa;
             return (
@@ -411,10 +371,7 @@ function AbasTerminais({
   );
 }
 
-/**
- * Abas (uma por terminal) e os terminais. Sem orquestrador: lado a lado, cada um com cabeçalho.
- * Com orquestrador: a primeira aba, o orquestrador no centro e os filhos em cartões embaixo.
- */
+/** Abas (uma por terminal) e, abaixo delas, um terminal por vez. */
 export function TerminalSurface({
   sessions,
   activeId,
@@ -423,63 +380,48 @@ export function TerminalSurface({
   onClose,
   onChangeModel,
   onChangeEffort,
-  onOpenOrquestrador,
+  onNovoComEscolha,
   onOpenSimples,
   onReopen,
   pastaAtual,
 }: SurfaceProps) {
-  const vida = useVida(sessions);
-  const orquestrador = sessions.find((s) => s.papel === "orquestrador");
-  const [centroId, setCentroId] = useState<string | null>(null);
-  // Com orquestrador, o centro é o terminal escolhido (padrão: o orquestrador).
-  const centro = orquestrador ? (sessions.find((s) => s.id === centroId) ?? orquestrador) : undefined;
-  // Regra: um terminal visível por vez. Sem orquestrador, é o da aba ativa (ou o primeiro, se nenhum estiver ativo).
-  const visivelId = centro ? centro.id : (sessions.find((s) => s.id === activeId) ?? sessions[0])?.id ?? null;
-
-  const escolher = (id: string) => {
-    if (orquestrador) setCentroId(id);
-    onSelect(id);
-  };
-
-  // Com orquestrador, ele é sempre a primeira aba.
-  const abas = orquestrador ? [orquestrador, ...sessions.filter((s) => s !== orquestrador)] : sessions;
-  const filhos = centro ? sessions.filter((s) => s.id !== centro.id) : [];
+  const estados = useEstados(sessions);
+  // Um terminal visível por vez: o da aba ativa (ou o primeiro, se nenhum estiver ativo).
+  const visivelId = (sessions.find((s) => s.id === activeId) ?? sessions[0])?.id ?? null;
 
   return (
     <div className="term-surface">
       <div className="term-bar">
         <AbasTerminais
-          abas={abas}
+          abas={sessions}
           visivelId={visivelId}
-          estados={vida.estados}
+          estados={estados}
           pastaAtual={pastaAtual}
-          onEscolher={escolher}
+          onEscolher={onSelect}
           onClose={onClose}
         />
         <BotaoIcone rotulo="Novo terminal" icone={<span className="term-mais">+</span>} onClick={onAdd} />
       </div>
       <div className="term-body">
-        {sessions.length === 0 && (
-          <TerminalVazio onOrquestrador={onOpenOrquestrador} onSimples={onOpenSimples} />
-        )}
+        {sessions.length === 0 && <TerminalVazio onNovo={onNovoComEscolha} onSimples={onOpenSimples} />}
 
         {/* Todos os terminais ficam montados (o xterm guarda a tela); só o visível aparece. */}
         {sessions.length > 0 && (
-          <div className={orquestrador ? "orq" : "term-row"}>
+          <div className="term-row">
             {sessions.map((s) => {
               const visivel = s.id === visivelId;
               return (
                 <section
                   key={s.id}
-                  className={`term-pane ${visivel ? "active" : ""} ${visivel && orquestrador ? "orq-centro" : ""}`}
-                  aria-label={nomeDe(s)}
+                  className={`term-pane ${visivel ? "active" : ""}`}
+                  aria-label={sessionName(s.model)}
                   style={visivel ? undefined : { display: "none" }}
                   onMouseDown={() => onSelect(s.id)}
                 >
                   <header className="term-pane-head">
                     <CabecalhoPainel
                       s={s}
-                      estado={vida.estados[s.id] ?? "parado"}
+                      estado={estados[s.id] ?? "parado"}
                       onChangeModel={onChangeModel}
                       onChangeEffort={onChangeEffort}
                       onClose={onClose}
@@ -492,59 +434,6 @@ export function TerminalSurface({
                 </section>
               );
             })}
-
-            {centro && (
-            <div className="orq-filhos">
-              <div className="orq-filhos-cab">
-                <span className="orq-filhos-titulo">Terminais filhos · {filhos.length}</span>
-                <span className="ui-nota">Clique num cartão para trazê-lo ao centro</span>
-              </div>
-              <div className="orq-cartoes">
-                {filhos.map((s, i) => {
-                  const estado = vida.estados[s.id] ?? "parado";
-                  const linha = vida.linhas[s.id] ?? "";
-                  return (
-                    <div
-                      key={s.id}
-                      role="button"
-                      tabIndex={0}
-                      className="orq-cartao"
-                      onClick={() => escolher(s.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          escolher(s.id);
-                        }
-                      }}
-                    >
-                      <Mascote forma={s.forma} tamanho={24} estado={estado} />
-                      <div className="orq-cartao-corpo">
-                        <div className="orq-cartao-topo">
-                          <span className="orq-cartao-cor" style={{ background: CORES_FILHOS[i % CORES_FILHOS.length] }} aria-hidden="true" />
-                          <span className="orq-cartao-nome">{nomeDe(s)}</span>
-                          <Chip
-                            texto={ROTULO_ESTADO[estado]}
-                            tom={estado === "erro" ? "erro" : estado === "parado" ? "neutro" : "sucesso"}
-                          />
-                        </div>
-                        <div className="orq-cartao-modelo">
-                          {isShell(s.model) ? "Sem modelo" : effortName(s.effort)}
-                          {s.pasta !== pastaAtual && ` · em ${nomePasta(s.pasta)}`}
-                        </div>
-                        <Dica texto={linha} soCortado bloco>
-                          <span className="orq-ultima ui-corte">{linha || "Sem saída ainda"}</span>
-                        </Dica>
-                        <div className="orq-cartao-rodape">
-                          <span>{vida.tempos[s.id] ?? "sem saída"}</span>
-                          <span>Arquivo: não detectado</span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-            )}
           </div>
         )}
       </div>
