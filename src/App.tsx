@@ -5,6 +5,7 @@ import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import CodeMirror from "@uiw/react-codemirror";
 import { FileTree } from "./FileTree";
 import { SidePanel, type PanelTab } from "./SidePanel";
+import { PainelIcon } from "./PainelIcone";
 import { UsageRing } from "./UsagePanel";
 import { BranchGraph } from "./BranchGraph";
 import { TerminalLauncher, TerminalSurface, type TermInfo } from "./Terminals";
@@ -23,6 +24,7 @@ import { SHORTCUTS, isShortcut, tooltip, type CommandId } from "./commands";
 import { CommandPalette } from "./CommandPalette";
 import "./App.css";
 import "./Arquivos.css";
+import "./PainelDireito.css";
 
 type OpenFile = { path: string; name: string; content: string; saved: string };
 type View = "editor" | "terminals" | "graph";
@@ -47,9 +49,10 @@ const COL_RIGHT_MIN = 260;
 const CENTER_MIN = 320;
 const DIVIDER_PX = 6;
 
-// Barra de arquivos recolhível (design v3, tela 12): recolhida fica com 48 px, só com ícones.
-const SIDEBAR_RAIL_PX = 48;
+// Barras laterais recolhíveis (design v3, telas 12 e 12b): recolhida fica com 48 px, só com ícones.
+const RAIL_PX = 48;
 const SIDEBAR_KEY = "minicode.sidebarCollapsed";
+const PANEL_KEY = "minicode.panelCollapsed";
 
 const readWidth = (key: string, fallback: number, min: number): number => {
   const n = parseInt(localStorage.getItem(key) ?? "", 10);
@@ -81,26 +84,6 @@ function folderNameOf(path: string): string {
 /** Dica de um botão: balão próprio na barra recolhida; título nativo nos outros casos. */
 const dicaDe = (compacta: boolean, texto: string) => (compacta ? { "data-tip": texto } : { title: texto });
 
-/** Ícone de recolher/abrir a barra de arquivos: quadro com uma divisória à esquerda (mesmo traço do conjunto). */
-function SidebarIcon() {
-  return (
-    <svg
-      width={16}
-      height={16}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x={3} y={4} width={18} height={16} rx={3} />
-      <path d="M9 4v16" />
-    </svg>
-  );
-}
-
 export default function App() {
   const [root, setRoot] = useState<string | null>(null);
   const [files, setFiles] = useState<OpenFile[]>([]);
@@ -126,6 +109,7 @@ export default function App() {
   const [colRight, setColRight] = useState(() => readWidth(COL_RIGHT_KEY, 340, COL_RIGHT_MIN));
   // Barra de arquivos recolhida ou aberta; a última escolha fica salva.
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
+  const [panelCollapsed, setPanelCollapsed] = useState(() => localStorage.getItem(PANEL_KEY) === "1");
 
   // Refs para usar o valor mais recente dentro de atalhos e eventos.
   const filesRef = useRef(files);
@@ -405,6 +389,20 @@ export default function App() {
     localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0");
   };
 
+  // Recolhe ou abre o painel Git e Claude e guarda a escolha.
+  const togglePanel = () => {
+    const next = !panelCollapsed;
+    setPanelCollapsed(next);
+    localStorage.setItem(PANEL_KEY, next ? "1" : "0");
+  };
+
+  // Clicar num ícone da faixa recolhida abre o painel já na aba escolhida.
+  const abrirAbaDoPainel = (tab: PanelTab) => {
+    setPanelTab(tab);
+    setPanelCollapsed(false);
+    localStorage.setItem(PANEL_KEY, "0");
+  };
+
   // Executa um comando da lista (também usado pelo painel de comandos).
   const runCommand = (id: CommandId) => {
     setPalette(false);
@@ -573,8 +571,10 @@ export default function App() {
   );
 
   // Largura da coluna esquerda: 48 px recolhida (sem divisória arrastável), senão a largura escolhida.
-  const leftPx = sidebarCollapsed ? SIDEBAR_RAIL_PX : colLeft;
+  const leftPx = sidebarCollapsed ? RAIL_PX : colLeft;
   const splitLeftPx = sidebarCollapsed ? 0 : DIVIDER_PX;
+  const rightPx = panelCollapsed ? RAIL_PX : colRight;
+  const splitRightPx = panelCollapsed ? 0 : DIVIDER_PX;
 
   return (
     <div className="app">
@@ -608,7 +608,7 @@ export default function App() {
           gridTemplateColumns:
             view === "graph"
               ? "minmax(0, 1fr)"
-              : `${leftPx}px ${splitLeftPx}px minmax(${CENTER_MIN}px, 1fr) ${DIVIDER_PX}px ${colRight}px`,
+              : `${leftPx}px ${splitLeftPx}px minmax(${CENTER_MIN}px, 1fr) ${splitRightPx}px ${rightPx}px`,
         }}
       >
         <aside className={`sidebar glass${sidebarCollapsed ? " collapsed" : ""}`}>
@@ -621,7 +621,7 @@ export default function App() {
               aria-expanded={!sidebarCollapsed}
               {...dicaDe(sidebarCollapsed, sidebarCollapsed ? "Abrir barra de arquivos" : "Minimizar barra de arquivos")}
             >
-              <SidebarIcon />
+              <PainelIcon />
             </button>
           </div>
           {!sidebarCollapsed && (
@@ -744,7 +744,7 @@ export default function App() {
         </main>
 
         <div
-          className="col-split"
+          className={`col-split${panelCollapsed ? " col-split-off" : ""}`}
           role="separator"
           aria-orientation="vertical"
           aria-label="Redimensionar coluna da direita"
@@ -758,6 +758,9 @@ export default function App() {
           onStatus={setStatus}
           tab={panelTab}
           onTab={setPanelTab}
+          recolhido={panelCollapsed}
+          onRecolher={togglePanel}
+          onAbrirAba={abrirAbaDoPainel}
         />
       </div>
 
