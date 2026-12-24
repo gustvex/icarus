@@ -8,7 +8,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 mod usage;
 
@@ -37,6 +37,13 @@ pub struct TermSession {
 struct TermData {
     id: String,
     data: Vec<u8>,
+}
+
+/// Fim de um terminal: `ok` é verdadeiro quando o processo saiu com código 0.
+#[derive(Serialize, Clone)]
+struct TermStatus {
+    id: String,
+    ok: bool,
 }
 
 #[derive(Serialize)]
@@ -647,6 +654,17 @@ fn term_open(
                     let _ = handle.emit("term-data", TermData { id: id.clone(), data: buf[..n].to_vec() });
                 }
             }
+        }
+        // Código de saída do processo: o app mostra "erro" quando não foi zero.
+        let ok = {
+            let state = handle.state::<AppState>();
+            let guard = state.terms.lock().ok();
+            guard
+                .and_then(|mut terms| terms.get_mut(&id).and_then(|s| s.child.wait().ok()))
+                .map(|st| st.success())
+        };
+        if let Some(ok) = ok {
+            let _ = handle.emit("term-status", TermStatus { id: id.clone(), ok });
         }
         let _ = handle.emit("term-exit", id);
     });

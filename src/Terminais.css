@@ -1,0 +1,393 @@
+/* Terminais (sprint 4, dev 2): estado vazio, orquestrador e seletores. Fica fora do App.css para não colidir com os modais. */
+
+/* Estado vazio (tela 09 com as ações da 11b): mascote (96 px) centralizado, texto e duas ações. */
+.term-vazio {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  color: var(--text-muted);
+}
+.term-vazio h2 {
+  margin: 4px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+.term-vazio p {
+  margin: 0;
+  line-height: 1.55;
+}
+.term-vazio-acoes {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+.term-vazio-acoes button {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-2);
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.term-vazio-acoes .term-vazio-principal {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Seletor do "+" (sprint 4, item 4): cartão sólido, sem vidro nem desfoque. Kit neomórfico: sombra elevada e raio 24. */
+.scrim .chooser {
+  background: var(--neo-cartao);
+  border: 0;
+  border-radius: var(--neo-r-modal);
+  box-shadow: var(--neo-elevado);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ----- Abas do orquestrador (design v3, tela 11): 113 px a ativa, 86 px as outras ----- */
+
+.term-bar .term-pill {
+  width: 86px;
+  flex: none;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.term-bar .term-pill.active {
+  width: 113px;
+}
+
+.term-pill-nome {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ----- Bolinha de estado (item 2): trabalhando pulsa em verde; parado cinza; erro vermelho; concluido verde fixo ----- */
+
+.estado-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.estado-dot.trabalhando {
+  background: var(--success);
+  animation: estado-pulso 1.4s ease-in-out infinite;
+}
+
+.estado-dot.concluido {
+  background: var(--success);
+}
+
+.estado-dot.erro {
+  background: var(--error);
+}
+
+@keyframes estado-pulso {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .estado-dot.trabalhando {
+    animation: none;
+  }
+}
+
+/* ----- Modo orquestrador (item 3): centro grande e filhos em cartões embaixo ----- */
+
+.orq {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--border);
+}
+
+.orq-centro {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.orq-filhos {
+  flex: 0 0 auto;
+  max-height: 42%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  overflow: auto;
+  background: var(--bg-1);
+}
+
+.orq-filhos-cab {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.orq-filhos-titulo {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.orq-cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.orq-cartao {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.orq-cartao:hover,
+.orq-cartao:focus-visible {
+  border-color: var(--text-muted);
+  outline: none;
+}
+
+.orq-cartao-corpo {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.orq-cartao-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.orq-cartao-nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.orq-cartao-modelo {
+  font-size: 11px;
+}
+
+.orq-ultima {
+  margin-top: 2px;
+  padding: 4px 6px;
+  background: var(--bg-0);
+  border-radius: 4px;
+  font-family: ui-monospace, Menlo, "SF Mono", monospace;
+  font-size: 11px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orq-cartao-rodape {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  min-width: 0;
+}
+
+.orq-cartao-rodape span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.estado-chip {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.estado-chip.trabalhando,
+.estado-chip.concluido {
+  color: var(--success);
+}
+
+.estado-chip.erro {
+  color: var(--error);
+}
+
+/* ----- Kit neomórfico (passo 2): abas com mascote, botões de estado vazio e modais.
+   Tokens em neo.css. Botão secundário nos 5 estados: normal, hover, pressionado, foco e desativado. ----- */
+
+/* Faixa de abas: superfície neomórfica. Aba inativa elevada, ativa afundada. */
+.term-bar {
+  background: var(--bg-neo);
+}
+
+.term-bar .term-pill {
+  background: var(--bg-neo);
+  border: 0;
+  border-radius: var(--neo-r-aba);
+  height: var(--neo-h-aba);
+  color: var(--neo-texto-2);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+.term-bar .term-pill:hover {
+  box-shadow: var(--neo-hover);
+  color: var(--neo-texto);
+}
+
+.term-bar .term-pill.active {
+  box-shadow: var(--neo-afundado);
+  color: var(--neo-texto);
+}
+
+.term-bar .pill-add {
+  background: var(--bg-neo);
+  border: 0;
+  border-radius: var(--neo-r-quadrado);
+  color: var(--neo-texto);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+.term-bar .pill-add:hover {
+  box-shadow: var(--neo-hover);
+}
+
+.term-bar .pill-add:active {
+  box-shadow: var(--neo-afundado);
+}
+
+/* Foco pelo teclado: contorno de 2 px no acento, com 4 px de folga (item 50). */
+.term-bar .term-pill:focus-visible,
+.term-bar .pill-add:focus-visible,
+.term-vazio-acoes button:focus-visible,
+.launch-modal .modal-foot button:focus-visible,
+.launch-modal .choice-row:focus-visible {
+  outline: var(--neo-foco-largura) solid var(--accent);
+  outline-offset: var(--neo-foco-folga);
+}
+
+/* Botão secundário (estado vazio e rodapé do modal): elevado, afundado ao pressionar, desativado sem sombra. */
+.term-vazio-acoes button:not(.term-vazio-principal),
+.launch-modal .modal-foot button {
+  height: var(--neo-h-pilula);
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--neo-r-pilula);
+  background: var(--bg-neo);
+  color: var(--neo-texto);
+  box-shadow: var(--neo-elevado-pequeno);
+  transition: box-shadow 120ms ease, color 120ms ease;
+}
+
+.term-vazio-acoes button:not(.term-vazio-principal):hover:not(:disabled),
+.launch-modal .modal-foot button:hover:not(:disabled) {
+  box-shadow: var(--neo-hover);
+}
+
+.term-vazio-acoes button:not(.term-vazio-principal):active:not(:disabled),
+.launch-modal .modal-foot button:active:not(:disabled) {
+  box-shadow: var(--neo-afundado);
+}
+
+.term-vazio-acoes button:not(.term-vazio-principal):disabled,
+.launch-modal .modal-foot button:disabled {
+  color: var(--neo-desativado);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* Botão primário: acento com texto escuro (#17181e, igual a --bg-0). */
+.term-vazio-acoes .term-vazio-principal {
+  height: var(--neo-h-pilula);
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--neo-r-pilula);
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+.term-vazio-acoes .term-vazio-principal:hover:not(:disabled) {
+  box-shadow: var(--neo-hover);
+}
+
+.term-vazio-acoes .term-vazio-principal:active:not(:disabled) {
+  box-shadow: var(--neo-afundado);
+}
+
+.term-vazio-acoes .term-vazio-principal:disabled {
+  background: var(--neo-desativado);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* Modais de terminal: véu #0b0c10 a 60% e cartão sólido com sombra elevada. Sem vidro. */
+.scrim.launch-scrim,
+.scrim.chooser-scrim {
+  background: var(--neo-veu);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.scrim .modal.launch-modal {
+  background: var(--neo-cartao);
+  background-image: none;
+  border: 0;
+  border-radius: var(--neo-r-modal);
+  box-shadow: var(--neo-elevado);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Itens da lista de modelo e esforço: raio de item de menu; em hover e ativo, afundados. */
+.launch-modal .choice-row {
+  border-radius: var(--neo-r-item-menu);
+}
+
+.launch-modal .choice-row:hover,
+.launch-modal .choice-row.active {
+  box-shadow: var(--neo-afundado);
+}

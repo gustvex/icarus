@@ -28,11 +28,13 @@ export function TerminalChooser({ onDone, onCancel }: Props) {
     const host = hostRef.current;
     if (!host) return;
 
+    // Fundo sólido do seletor (mesma variável dos modais). O xterm precisa de um valor literal, então lê a variável.
+    const solido = getComputedStyle(host).getPropertyValue("--modal-solid").trim() || "#2a2c33";
     const term = new Terminal({
       cursorBlink: false,
       fontFamily: 'ui-monospace, Menlo, "SF Mono", monospace',
       fontSize: 13,
-      theme: terminalTheme(currentTheme().colors),
+      theme: { ...terminalTheme(currentTheme().colors), background: solido, cursorAccent: solido },
     });
     term.open(host);
     term.focus();
@@ -84,7 +86,7 @@ export function TerminalChooser({ onDone, onCancel }: Props) {
 
   return (
     <div className="scrim chooser-scrim" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <div className="chooser glass">
+      <div className="chooser">
         <div className="chooser-head">
           <span className="muted small">Novo terminal · escolha com as setas</span>
           <button className="pill-close" onClick={onCancel} aria-label="Cancelar">

@@ -149,7 +149,7 @@ function ClaudeRays() {
   );
 }
 
-export function ClaudeMark({ size = 16, color = "var(--warning)" }: { size?: number; color?: string }) {
+export function ClaudeMark({ size = 16, color = "var(--accent)" }: { size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ color, flexShrink: 0 }}>
       <ClaudeRays />
@@ -510,7 +510,7 @@ function weekLeft(usage: ClaudeUsage | null): number | null {
   return typeof used === "number" ? clampPct(100 - used) : null;
 }
 
-/** Cor do anel e das barras pela folga: verde a partir de 50%, âmbar de 20% a 49%, vermelho abaixo de 20%. */
+/** Cor do anel e das barras pela folga: verde a partir de 50%, faixa média de 20% a 49%, vermelho abaixo de 20%. */
 function bandOf(left: number | null): Band {
   if (left === null) return "none";
   if (left >= 50) return "ok";
