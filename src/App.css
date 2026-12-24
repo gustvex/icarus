@@ -35,6 +35,10 @@
   --glass-line: rgba(255, 255, 255, 0.11);
   --glass-shine: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.2);
   --glass-blur: blur(22px) saturate(170%);
+  /* Modais e popovers 100% opacos (item 4): cor sólida, sem transparência nem desfoque. */
+  --modal-solid: #2a2c33;
+  --modal-line: #3a3d45;
+  --warn-solid: #3d3c3c;
 
   font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
   font-size: 13px;
