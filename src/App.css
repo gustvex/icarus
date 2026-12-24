@@ -1816,6 +1816,7 @@ button.primary:hover:not(:disabled) {
 }
 .usage-legend {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   font-size: 11px;
   color: var(--text-2);
@@ -1854,11 +1855,49 @@ button.primary:hover:not(:disabled) {
   border-radius: 3px;
   transition: width 0.4s ease;
 }
-.usage-fill.session {
+/* Cor da barra pela folga (ver bandOf em UsagePanel.tsx): 50% ou mais verde, 20 a 49% âmbar, abaixo de 20% vermelho. */
+.usage-fill.ok {
   background: var(--success);
 }
-.usage-fill.week {
-  background: var(--keyword);
+.usage-fill.warn {
+  background: var(--warning);
+}
+.usage-fill.low {
+  background: var(--error);
+}
+.usage-fill.none {
+  background: var(--text-muted);
+}
+
+/* Gráfico de 7 dias: uma barra por dia, hoje em destaque (item 21 do design v1). */
+.usage-grid.dashed {
+  stroke-dasharray: 3 3;
+}
+.usage-bar-day {
+  fill: var(--info);
+}
+.usage-bar-day.today {
+  fill: var(--text-strong);
+}
+.usage-svg .usage-bar-value {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.usage-svg text.today {
+  fill: var(--text-strong);
+  font-weight: 600;
+}
+.ukey.today {
+  background: var(--text-strong);
+}
+.ukey.past {
+  background: var(--info);
+}
+.usage-caption {
+  flex-basis: 100%;
+  color: var(--text-muted);
 }
 .usage-reset {
   text-align: right;
