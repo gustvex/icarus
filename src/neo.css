@@ -37,6 +37,14 @@
   --neo-r-trilho-progresso: 6px;
   --neo-r-trilho-grafico: 14px;
 
+  /* Colunas em cartões: mesmo raio, mesma sombra e o mesmo vão entre elas e até a borda da janela.
+     O vão entre colunas é a própria área de arrastar (DIVIDER_PX no App.tsx repete o valor). */
+  --neo-r-coluna: 20px;
+  --neo-vao: 10px;
+  --neo-sombra-coluna: var(--neo-elevado-pequeno);
+  /* Altura da faixa do topo e dos cabeçalhos das três colunas. */
+  --alt-cabecalho: 52px;
+
   /* Modal: véu translúcido atrás e cartão sólido na frente (itens 48 e 46). */
   --neo-veu: rgba(11, 12, 16, 0.6);
   --neo-cartao: var(--bg-1);

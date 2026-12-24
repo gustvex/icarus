@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -21,8 +21,11 @@ import { useThemeState } from "./themes";
 import { IcarusMark } from "./Brand";
 import { Welcome } from "./Welcome";
 import { Icon } from "./Icons";
-import { SHORTCUTS, isShortcut, tooltip, type CommandId } from "./commands";
+import { isShortcut, type CommandId } from "./commands";
 import { CommandPalette } from "./CommandPalette";
+import { AbasArquivos } from "./AbasArquivos";
+import { RodapeAjustes, type AskMode } from "./RodapeAjustes";
+import { Botao, BotaoIcone, Chip, Dica, MenuSegmentado, TextoCortavel } from "./ui";
 import { gravarArquivo, naoSalvos } from "./arquivosAbertos";
 import { useModalNaoSalvo } from "./ModalNaoSalvo";
 import "./App.css";
@@ -31,14 +34,6 @@ import "./PainelDireito.css";
 
 type OpenFile = { path: string; name: string; content: string; saved: string };
 type View = "editor" | "terminals" | "graph";
-/** "terminal" (padrão): as perguntas aparecem dentro de um terminal. "tela": janela com botões, só em Ajustes. */
-type AskMode = "tela" | "terminal";
-
-const VIEWS: { id: View; label: string }[] = [
-  { id: "editor", label: "Editor" },
-  { id: "terminals", label: "Terminais" },
-  { id: "graph", label: "Grafo" },
-];
 
 const ASK_MODE_KEY = "minicode.askMode";
 // Padrão: perguntas no terminal. Só vira "tela" se o usuário escolher isso em Ajustes.
@@ -49,7 +44,8 @@ const COL_LEFT_KEY = "minicode.colLeft";
 const COL_RIGHT_KEY = "minicode.colRight";
 const COL_LEFT_MIN = 200;
 const COL_RIGHT_MIN = 260;
-const CENTER_MIN = 320;
+/** O centro nunca fica menor que isto: as barras encolhem (até os mínimos) para dar espaço. */
+const CENTER_MIN = 420;
 const DIVIDER_PX = 6;
 
 // Barras laterais recolhíveis (design v3, telas 12 e 12b): recolhida fica com 48 px, só com ícones.
@@ -84,8 +80,32 @@ function folderNameOf(path: string): string {
   return path.split("/").filter(Boolean).pop() ?? path;
 }
 
-/** Dica de um botão: balão próprio na barra recolhida; título nativo nos outros casos. */
-const dicaDe = (compacta: boolean, texto: string) => (compacta ? { "data-tip": texto } : { title: texto });
+/**
+ * Larguras usadas na tela. Em janela estreita as barras abertas encolhem até os mínimos; as larguras
+ * salvas não mudam. A barra que a pessoa acabou de arrastar fica por último, para seguir o ponteiro;
+ * sem arraste, as duas cedem na proporção da folga de cada uma.
+ */
+function encolherColunas(
+  total: number,
+  esquerda: number,
+  direita: number,
+  folgaE: number,
+  folgaD: number,
+  divisorias: number,
+  arrastada: "left" | "right" | null,
+): [number, number] {
+  const excesso = esquerda + direita + divisorias + CENTER_MIN - total;
+  const folga = folgaE + folgaD;
+  if (excesso <= 0 || folga <= 0) return [esquerda, direita];
+  const corte = Math.min(excesso, folga);
+  const corteE =
+    arrastada === "left"
+      ? Math.max(0, corte - folgaD)
+      : arrastada === "right"
+        ? Math.min(corte, folgaE)
+        : Math.round((corte * folgaE) / folga);
+  return [esquerda - corteE, direita - (corte - corteE)];
+}
 
 export default function App() {
   const [root, setRoot] = useState<string | null>(null);
@@ -109,13 +129,19 @@ export default function App() {
   const theme = useThemeState();
   const editorExt = useMemo(() => editorExtensions(theme.colors), [theme]);
   const [panelTab, setPanelTab] = useState<PanelTab>("git");
-  const settingsRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
   const [colLeft, setColLeft] = useState(() => readWidth(COL_LEFT_KEY, 280, COL_LEFT_MIN));
   const [colRight, setColRight] = useState(() => readWidth(COL_RIGHT_KEY, 340, COL_RIGHT_MIN));
   // Barra de arquivos recolhida ou aberta; a última escolha fica salva.
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
   const [panelCollapsed, setPanelCollapsed] = useState(() => localStorage.getItem(PANEL_KEY) === "1");
+  const [larguraJanela, setLarguraJanela] = useState(() => window.innerWidth);
+  const [arrastada, setArrastada] = useState<"left" | "right" | null>(null);
+  useEffect(() => {
+    const medir = () => setLarguraJanela(window.innerWidth);
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+  }, []);
 
   // Refs para usar o valor mais recente dentro de atalhos e eventos.
   const filesRef = useRef(files);
@@ -308,25 +334,7 @@ export default function App() {
   const chooseMode = (mode: AskMode) => {
     localStorage.setItem(ASK_MODE_KEY, mode);
     setAskMode(mode);
-    setSettingsOpen(false);
   };
-
-  // Popover de ajustes: fecha com Esc e com clique fora do botão/popover.
-  useEffect(() => {
-    if (!settingsOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSettingsOpen(false);
-    };
-    const onPointer = (e: PointerEvent) => {
-      if (!settingsRef.current?.contains(e.target as Node)) setSettingsOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onPointer);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onPointer);
-    };
-  }, [settingsOpen]);
 
   // Atalho: Ctrl+` (o mesmo de VS Code) abre o fluxo de novo terminal.
   useEffect(() => {
@@ -420,10 +428,11 @@ export default function App() {
     e.preventDefault();
     const ws = workspaceRef.current?.getBoundingClientRect();
     if (!ws) return;
-    const other = side === "left" ? colRight : colLeft;
+    const other = side === "left" ? rightPx : leftPx;
     const min = side === "left" ? COL_LEFT_MIN : COL_RIGHT_MIN;
     const maxWidth = ws.width - other - CENTER_MIN - DIVIDER_PX * 2;
-    let width = side === "left" ? colLeft : colRight;
+    let width = side === "left" ? leftPx : rightPx;
+    setArrastada(side);
     const move = (ev: PointerEvent) => {
       const raw = side === "left" ? ev.clientX - ws.left : ws.right - ev.clientX;
       width = Math.round(Math.min(Math.max(raw, min), Math.max(maxWidth, min)));
@@ -486,10 +495,10 @@ export default function App() {
         setView("graph");
         break;
       case "panelGit":
-        setPanelTab("git");
+        abrirAbaDoPainel("git");
         break;
       case "panelClaude":
-        setPanelTab("claude");
+        abrirAbaDoPainel("claude");
         break;
       case "focusPrs":
         // Os PRs ficam na aba Grafo, à direita do gráfico.
@@ -506,14 +515,12 @@ export default function App() {
     }
   };
 
-  // Atalho da lista de comandos (Cmd+Shift+P) abre e fecha; Esc fecha.
+  // Atalho da lista de comandos (Cmd+Shift+P) abre e fecha (o Esc é do próprio modal).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isShortcut(e, "palette")) {
         e.preventDefault();
         setPalette((v) => !v);
-      } else if (e.key === "Escape") {
-        setPalette(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -576,98 +583,83 @@ export default function App() {
     };
   }, []);
 
-  // Ajustes na base da barra lateral; em tela cheia do Grafo, que oculta a barra, na base da própria aba.
-  const renderSettingsFoot = (extra: string, compacta = false) => (
-    <div className={`sidebar-foot ${extra}${compacta ? " compact" : ""}`.trim()}>
-      <button
-        className="icon-btn"
-        onClick={() => setPalette(true)}
-        aria-label="Lista de comandos"
-        {...dicaDe(compacta, tooltip("Lista de comandos", SHORTCUTS.palette))}
-      >
-        <Icon name="command" />
-      </button>
-      <button
-        className="icon-btn"
-        onClick={requestTerminal}
-        disabled={!root}
-        aria-label="Novo terminal"
-        {...dicaDe(compacta, tooltip("Novo terminal", SHORTCUTS.newTerminal))}
-      >
-        <Icon name="plus" />
-      </button>
-      <div className="settings-wrap" ref={settingsRef}>
-        <button
-          className="icon-btn"
-          onClick={() => setSettingsOpen((v) => !v)}
-          aria-label="Ajustes"
-          aria-expanded={settingsOpen}
-          {...dicaDe(compacta, tooltip("Ajustes"))}
-        >
-          <Icon name="gear" />
-        </button>
-        {settingsOpen && (
-          <div className="popover" role="dialog" aria-label="Ajustes">
-            <div className="popover-title">Perguntas ao abrir terminal</div>
-            {(
-              [
-                ["tela", "Na tela", "Janela com lista para escolher"],
-                ["terminal", "No terminal", "Lista com setas dentro de um terminal"],
-              ] as [AskMode, string, string][]
-            ).map(([mode, label, sub]) => (
-              <button
-                key={mode}
-                role="radio"
-                aria-checked={askMode === mode}
-                className={`popover-choice ${askMode === mode ? "picked" : ""}`}
-                onClick={() => chooseMode(mode)}
-              >
-                <span className="choice-title">{label}</span>
-                <span className="choice-sub">{sub}</span>
-              </button>
-            ))}
-            <button
-              className="popover-choice"
-              onClick={() => {
-                setSettingsOpen(false);
-                setThemesOpen(true);
-              }}
-            >
-              <span className="choice-title">Temas...</span>
-              <span className="choice-sub">Cores do app, do editor e do terminal</span>
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+  // Largura da coluna: 48 px recolhida (sem divisória arrastável), senão a escolhida, encolhida se preciso.
+  const splitLeftPx = sidebarCollapsed ? 0 : DIVIDER_PX;
+  const splitRightPx = panelCollapsed ? 0 : DIVIDER_PX;
+  const [leftPx, rightPx] = encolherColunas(
+    larguraJanela,
+    sidebarCollapsed ? RAIL_PX : colLeft,
+    panelCollapsed ? RAIL_PX : colRight,
+    sidebarCollapsed ? 0 : colLeft - COL_LEFT_MIN,
+    panelCollapsed ? 0 : colRight - COL_RIGHT_MIN,
+    splitLeftPx + splitRightPx,
+    arrastada,
   );
 
-  // Largura da coluna esquerda: 48 px recolhida (sem divisória arrastável), senão a largura escolhida.
-  const leftPx = sidebarCollapsed ? RAIL_PX : colLeft;
-  const splitLeftPx = sidebarCollapsed ? 0 : DIVIDER_PX;
-  const rightPx = panelCollapsed ? RAIL_PX : colRight;
-  const splitRightPx = panelCollapsed ? 0 : DIVIDER_PX;
+  // O seletor de visões fica no centro da janela; se as barras deixam pouco espaço ali, no centro da coluna.
+  const livreE = fullGraph ? 0 : leftPx + splitLeftPx;
+  const livreD = fullGraph ? 0 : rightPx + splitRightPx;
+  const naJanela = larguraJanela - 2 * Math.max(livreE, livreD) - 16;
+  const centrarNaJanela = naJanela >= 300;
+  const seletor: CSSProperties = {
+    left: centrarNaJanela ? larguraJanela / 2 : livreE + (larguraJanela - livreE - livreD) / 2,
+    width: Math.min(420, centrarNaJanela ? naJanela : larguraJanela - livreE - livreD - 16),
+  };
+
+  const views: { id: View; rotulo: string; icone: ReactNode }[] = [
+    { id: "editor", rotulo: "Editor", icone: <Icon name="editor" /> },
+    {
+      id: "terminals",
+      rotulo: terms.length > 0 ? `Terminais · ${terms.length}` : "Terminais",
+      icone: <Icon name="terminal" />,
+    },
+    { id: "graph", rotulo: "Grafo", icone: <Icon name="graph" /> },
+  ];
+
+  // Ajustes na base da barra lateral; em tela cheia do Grafo, que oculta a barra, na base da própria aba.
+  // O popover abre só na faixa que está à vista.
+  const rodape = (naTelaCheia: boolean) => (
+    <RodapeAjustes
+      className={naTelaCheia ? "graph-foot" : undefined}
+      compacta={!naTelaCheia && sidebarCollapsed}
+      aberto={settingsOpen && naTelaCheia === fullGraph && !!(root || !naTelaCheia)}
+      onAlternar={() => setSettingsOpen((v) => !v)}
+      onFechar={() => setSettingsOpen(false)}
+      podeTerminal={!!root}
+      onComandos={() => setPalette(true)}
+      onNovoTerminal={requestTerminal}
+      modo={askMode}
+      onModo={chooseMode}
+      onTemas={() => {
+        setSettingsOpen(false);
+        setThemesOpen(true);
+      }}
+    />
+  );
 
   return (
     <div className="app">
-      <header className="topbar glass">
+      <header className="topbar">
         <strong className="brand">
           <IcarusMark size={24} />
           Icarus
         </strong>
-        <button onClick={openFolder} title={tooltip("Abrir pasta")}>Abrir pasta</button>
-        {root ? (
-          <span className="root-name" title={root}>
-            {rootName}
-          </span>
-        ) : (
-          <span className="root-name muted">Nenhuma pasta aberta</span>
-        )}
+        <Botao tamanho="p" onClick={openFolder}>
+          Abrir pasta
+        </Botao>
+        <div className="root-name">
+          {root ? (
+            <Dica texto={root} bloco>
+              <span className="ui-corte">{rootName}</span>
+            </Dica>
+          ) : (
+            <span className="muted">Nenhuma pasta aberta</span>
+          )}
+        </div>
         {root && branch && (
-          <span className="root-branch" title={`Branch atual: ${branch}`}>
-            <Icon name="graph" />
-            {branch}
-          </span>
+          <div className="root-branch">
+            <Chip texto={branch} icone={<Icon name="graph" />} />
+          </div>
         )}
       </header>
 
@@ -683,18 +675,15 @@ export default function App() {
               : `${leftPx}px ${splitLeftPx}px minmax(${CENTER_MIN}px, 1fr) ${splitRightPx}px ${rightPx}px`,
         }}
       >
-        <aside className={`sidebar glass${sidebarCollapsed ? " collapsed" : ""}`}>
+        <aside className={`sidebar${sidebarCollapsed ? " collapsed" : ""}`}>
           <div className="sidebar-top">
             {!sidebarCollapsed && <div className="pane-title">Arquivos</div>}
-            <button
-              className="icon-btn sidebar-toggle"
-              onClick={toggleSidebar}
-              aria-label={sidebarCollapsed ? "Abrir barra de arquivos" : "Minimizar barra de arquivos"}
+            <BotaoIcone
+              rotulo={sidebarCollapsed ? "Abrir barra de arquivos" : "Minimizar barra de arquivos"}
+              icone={<PainelIcon />}
               aria-expanded={!sidebarCollapsed}
-              {...dicaDe(sidebarCollapsed, sidebarCollapsed ? "Abrir barra de arquivos" : "Minimizar barra de arquivos")}
-            >
-              <PainelIcon />
-            </button>
+              onClick={toggleSidebar}
+            />
           </div>
           {!sidebarCollapsed && (
             <div className="files-pane">
@@ -710,7 +699,7 @@ export default function App() {
               )}
             </div>
           )}
-          {renderSettingsFoot("", sidebarCollapsed)}
+          {rodape(false)}
         </aside>
 
         <div
@@ -722,52 +711,15 @@ export default function App() {
         />
 
         <main className="editor-area">
-          <div className="view-switch">
-            <div className="seg" role="tablist">
-              {VIEWS.map((v) => (
-                <button
-                  key={v.id}
-                  role="tab"
-                  aria-selected={view === v.id}
-                  className={view === v.id ? "active" : ""}
-                  onClick={() => setView(v.id)}
-                  title={tooltip(v.label)}
-                >
-                  <Icon name={v.id === "editor" ? "editor" : v.id === "terminals" ? "terminal" : "graph"} />
-                  {v.id === "terminals" && terms.length > 0 ? `${v.label} · ${terms.length}` : v.label}
-                </button>
-              ))}
-            </div>
+          <div className="view-switch" style={seletor}>
+            <MenuSegmentado rotulo="Visões" itens={views} valor={view} onMudar={setView} />
           </div>
-          <div className="view-bar glass" />
+          <div className="view-bar" />
 
           <div className="view-body">
             <div className={`view ${view === "editor" ? "" : "hidden"}`}>
               {files.length > 0 && (
-                <div className="tabs">
-                  {files.map((f) => (
-                    <div
-                      key={f.path}
-                      className={`tab ${f.path === activePath ? "tab-active" : ""}`}
-                      onClick={() => setActivePath(f.path)}
-                    >
-                      <span>
-                        {f.name}
-                        {f.content !== f.saved ? " ●" : ""}
-                      </span>
-                      <button
-                        className="tab-close"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          closeFile(f.path);
-                        }}
-                        aria-label={`Fechar ${f.name}`}
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                <AbasArquivos abas={files} ativa={activePath} onAtivar={setActivePath} onFechar={closeFile} />
               )}
               {active ? (
                 <CodeMirror
@@ -816,7 +768,7 @@ export default function App() {
                   <p className="muted">Abra uma pasta para ver o grafo.</p>
                 </div>
               )}
-              {root && fullGraph && renderSettingsFoot("graph-foot")}
+              {root && fullGraph && rodape(true)}
             </div>
           </div>
 
@@ -847,8 +799,10 @@ export default function App() {
       {palette && <CommandPalette onRun={runCommand} onClose={() => setPalette(false)} />}
       {modalNaoSalvo}
 
-      <footer className="statusbar glass">
-        <span className="statusbar-text">{status}</span>
+      <footer className="statusbar">
+        <div className="statusbar-text">
+          <TextoCortavel texto={status} />
+        </div>
         <UsageRing />
       </footer>
 

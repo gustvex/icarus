@@ -9,6 +9,11 @@ export const SHORTCUTS = {
 
 export type ShortcutId = keyof typeof SHORTCUTS;
 
+/** Mostra o atalho com os símbolos do Mac: Cmd+Shift+P vira ⌘⇧P. */
+export function rotuloAtalho(s: string): string {
+  return s.replace("Cmd+Shift+", "⌘⇧").replace("Cmd+", "⌘");
+}
+
 /** Confere se o evento de teclado é o atalho pedido (Cmd no Mac, Ctrl nas outras plataformas). */
 export function isShortcut(e: KeyboardEvent, id: ShortcutId): boolean {
   const key = e.key.toLowerCase();
