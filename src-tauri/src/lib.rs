@@ -209,28 +209,37 @@ fn destino_de_gravacao(root: &Path, p: &str) -> Result<PathBuf, String> {
     }
 }
 
-/// Grava só se o disco ainda é o que o editor leu (`expected`). Sem `expected`, o usuário
-/// já viu o conflito e escolheu manter a versão dele.
+/// Grava só se o disco ainda é o que a interface viu: `expected` é o conteúdo visto, e sem ele
+/// o arquivo não pode existir (só cria). Nenhuma gravação passa sem conferir.
 fn gravar(root: &Path, p: &str, content: &str, expected: Option<&str>) -> Result<(), String> {
     let file = destino_de_gravacao(root, p)?;
-    match expected {
-        Some(expected) => match fs::read(&file) {
-            Ok(atual) if atual == expected.as_bytes() => {}
-            // O disco já tem o que seria gravado (Cmd+S repetido): nada a perder.
-            Ok(atual) if atual == content.as_bytes() => return Ok(()),
-            Ok(_) => return Err(CONFLITO_ALTERADO.into()),
-            Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
-                return Err(CONFLITO_APAGADO.into())
-            }
-            Err(e) => return Err(e.to_string()),
-        },
-        None => {
-            if let Some(pasta) = file.parent() {
-                fs::create_dir_all(pasta).map_err(|e| e.to_string())?;
-            }
-        }
+    let Some(expected) = expected else {
+        return criar(&file, content);
+    };
+    match fs::read(&file) {
+        Ok(atual) if atual == expected.as_bytes() => fs::write(&file, content).map_err(|e| e.to_string()),
+        // O disco já tem o que seria gravado (Cmd+S repetido): nada a perder.
+        Ok(atual) if atual == content.as_bytes() => Ok(()),
+        Ok(_) => Err(CONFLITO_ALTERADO.into()),
+        Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => Err(CONFLITO_APAGADO.into()),
+        Err(e) => Err(e.to_string()),
     }
-    fs::write(&file, content).map_err(|e| e.to_string())
+}
+
+/// Recria um arquivo apagado. `create_new` falha se ele voltou a existir, e aí é conflito.
+fn criar(file: &Path, content: &str) -> Result<(), String> {
+    if let Some(pasta) = file.parent() {
+        fs::create_dir_all(pasta).map_err(|e| e.to_string())?;
+    }
+    match fs::OpenOptions::new().write(true).create_new(true).open(file) {
+        Ok(mut novo) => novo.write_all(content.as_bytes()).map_err(|e| e.to_string()),
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => match fs::read(file) {
+            Ok(atual) if atual == content.as_bytes() => Ok(()),
+            Ok(_) => Err(CONFLITO_ALTERADO.into()),
+            Err(e) => Err(e.to_string()),
+        },
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 #[tauri::command]
@@ -927,7 +936,6 @@ fn term_close(id: String, state: State<AppState>) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 /// O "Quit" padrão do macOS encerra o app sem passar pelo fechamento da janela, e as edições
 /// não salvas se perderiam. Trocamos por um item que fecha a janela: a interface pergunta antes.
 #[cfg(target_os = "macos")]
@@ -958,6 +966,7 @@ fn ao_escolher_menu(app: &AppHandle, event: MenuEvent) {
     }
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
@@ -1080,11 +1089,25 @@ mod tests {
     }
 
     #[test]
-    fn gravar_sem_versao_esperada_substitui_o_disco() {
-        let (_, root, file) = arquivo_aberto("gravar-forcar");
-        fs::write(&file, "do agente").unwrap();
-        gravar(&root, &file, "meu", None).unwrap();
+    fn gravar_manter_a_minha_confere_o_disco_de_novo() {
+        let (_, root, file) = arquivo_aberto("gravar-duas-vezes");
+        // A pergunta foi feita vendo "do agente"; enquanto ela estava na tela, o disco mudou de novo.
+        fs::write(&file, "do agente, de novo").unwrap();
+        let erro = gravar(&root, &file, "meu", Some("do agente")).unwrap_err();
+        assert_eq!(erro, CONFLITO_ALTERADO);
+        assert_eq!(fs::read_to_string(&file).unwrap(), "do agente, de novo");
+        // Respondida a segunda pergunta, com a versão nova vista, grava.
+        gravar(&root, &file, "meu", Some("do agente, de novo")).unwrap();
         assert_eq!(fs::read_to_string(&file).unwrap(), "meu");
+    }
+
+    #[test]
+    fn gravar_sem_versao_esperada_nao_substitui_arquivo_que_voltou() {
+        let (_, root, file) = arquivo_aberto("gravar-voltou");
+        fs::write(&file, "voltou").unwrap();
+        let erro = gravar(&root, &file, "meu", None).unwrap_err();
+        assert_eq!(erro, CONFLITO_ALTERADO);
+        assert_eq!(fs::read_to_string(&file).unwrap(), "voltou");
     }
 
     #[test]
