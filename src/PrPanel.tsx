@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { DesignIcon } from "./DesignIcon";
 
 // Pull requests abertos (via GitHub CLI) e o painel de detalhes do PR escolhido.
 // O bloco de PRs fica no canto superior direito do gráfico; os detalhes abrem em painel flutuante.
@@ -81,7 +82,11 @@ export function PrCorner({
             onClick={(e) => onSelect(pr, e.currentTarget)}
             title={`${pr.title}${pr.isDraft ? " (rascunho)" : ""} · ${pr.headRefName} → ${pr.baseRefName}`}
           >
-            <i className={`pr-dot ${pr.isDraft ? "draft" : "open"}`} aria-hidden="true" />
+            <DesignIcon
+              name={pr.isDraft ? "pr-rascunho" : "pr-aberto"}
+              size={16}
+              className={pr.isDraft ? "pr-state draft" : "pr-state open"}
+            />
             <span className="pr-chip-num">#{pr.number}</span>
             <span className="pr-chip-title">{pr.title}</span>
           </button>

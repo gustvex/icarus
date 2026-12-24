@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { PrCorner, PrDetails, type Pr } from "./PrPanel";
 import { useThemeState, type ThemeColors, type TokenKey } from "./themes";
@@ -27,14 +27,14 @@ type Row = {
 
 type Selection = { kind: "commit"; hash: string } | { kind: "pr"; number: number } | null;
 
-const ROW = 28;
-const LANE = 16;
-const PAD = 12;
+const ROW = 44;
+const LANE = 32;
+const PAD = 24;
 /** Altura de cada linha de PR no bloco do canto, e o que ocupa fora da lista (título, margens). */
-const PR_ROW = 22;
-const PR_OVERHEAD = 62;
+const PR_ROW = 30;
+const PR_OVERHEAD = 48;
 /** Largura do bloco de PRs (px). A lista de commits deixa esse espaço livre à direita. */
-const PR_BLOCK_W = 236;
+const PR_BLOCK_W = 216;
 
 function parse(raw: string): Commit[] {
   return raw
@@ -260,7 +260,6 @@ function GraphSvg({
     });
 
     const isMerge = commit.parents.length > 1;
-    const isHead = commit.refs.some((ref) => ref.startsWith("HEAD"));
     // Commit que é a ponta de um PR aberto ganha um anel.
     if (prHashes.has(commit.hash)) {
       items.push(
@@ -272,10 +271,10 @@ function GraphSvg({
         key={`c${i}`}
         cx={xc}
         cy={ym}
-        r={isHead ? 6 : 4.5}
+        r={5}
         fill={isMerge ? colors.bg1 : colorOf(r.col)}
-        stroke={colorOf(r.col)}
-        strokeWidth={isHead ? 2.5 : 2}
+        style={{ stroke: isMerge ? colorOf(r.col) : colors.bg1 }}
+        strokeWidth={2}
       />,
     );
   });
@@ -355,6 +354,7 @@ function CommitDetails({ commit }: { commit: Commit }) {
 
 export function BranchGraph({ root, version }: { root: string; version: number }) {
   const themeColors = useThemeState().colors;
+  const laneColor = (lane: number) => themeColors[`lane${lane % 6}` as TokenKey];
   const [commits, setCommits] = useState<Commit[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -504,6 +504,13 @@ export function BranchGraph({ root, version }: { root: string; version: number }
   const shownPrs = prs ? (prOpen ? prs.length : Math.min(prs.length, capacity)) : 0;
   const prBlockBottom = shownPrs > 0 ? 10 + PR_OVERHEAD + shownPrs * PR_ROW : 0;
 
+  // Detalhe de PR abre logo abaixo do bloco, no canto direito; detalhe de commit fica perto da linha.
+  const popStyle: CSSProperties = pickedPr
+    ? { left: "auto", right: 10, top: prBlockBottom + 8, width: 300 }
+    : popPos
+      ? { left: popPos.left, top: popPos.top }
+      : { visibility: "hidden" };
+
   return (
     <div className="graph-view">
       <div className="graph-head">
@@ -526,6 +533,8 @@ export function BranchGraph({ root, version }: { root: string; version: number }
                   const picked = c.hash === linkedHash;
                   // Linhas que ficam sob o bloco de PRs deixam essa faixa livre; as de baixo usam a largura toda.
                   const underPrs = prBlockBottom > 0 && 4 + i * ROW < prBlockBottom;
+                  // Cor da trilha do commit: pílulas e marca usam a mesma cor do nó no gráfico.
+                  const tint = laneColor(laid.rows[i]?.col ?? 0);
                   return (
                     <button
                       key={c.hash}
@@ -535,8 +544,14 @@ export function BranchGraph({ root, version }: { root: string; version: number }
                       title={c.hash}
                       onClick={(e) => selectCommit(c.hash, e.currentTarget)}
                     >
+                      <code className="graph-hash">{c.hash.slice(0, 7)}</code>
+                      <span className={`graph-subject${i === 0 ? " latest" : ""}`}>{c.subject}</span>
                       {pillsOf(c.refs).map((p) => (
-                        <span key={`${p.kind}-${p.label}`} className={`ref ref-${p.kind}`}>
+                        <span
+                          key={`${p.kind}-${p.label}`}
+                          className={`ref ref-${p.kind}`}
+                          style={p.kind === "tag" ? undefined : p.kind === "head" ? { background: tint, borderColor: tint, color: themeColors.bg0 } : { color: tint, borderColor: tint }}
+                        >
                           {p.label}
                           {p.both && <i className="ref-dot" title="Também no origin" aria-label="Também no origin" />}
                         </span>
@@ -546,7 +561,6 @@ export function BranchGraph({ root, version }: { root: string; version: number }
                           #{pr.number}
                         </span>
                       ))}
-                      <span className="graph-subject">{c.subject}</span>
                       <span className="graph-meta" title={`${c.author} · ${quandoAbsoluto(c.when)}`}>
                         {quandoRelativo(c.when)}
                       </span>
@@ -572,11 +586,11 @@ export function BranchGraph({ root, version }: { root: string; version: number }
 
         {(pickedPr || pickedCommit) && (
           <div
-            className="graph-pop"
+            className={`graph-pop${pickedPr ? " graph-pop-pr" : ""}`}
             ref={popRef}
             role="dialog"
             aria-label="Detalhes"
-            style={popPos ? { left: popPos.left, top: popPos.top } : { visibility: "hidden" }}
+            style={popStyle}
           >
             {pickedPr && <PrDetails key={pickedPr.number} pr={pickedPr} />}
             {pickedCommit && <CommitDetails key={pickedCommit.hash} commit={pickedCommit} />}

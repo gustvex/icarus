@@ -955,7 +955,7 @@ button.primary:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  width: 236px;
+  width: 216px;
   max-height: calc(100% - 20px);
   padding: 6px 6px 6px 8px;
   border: 1px solid var(--border);
@@ -998,13 +998,13 @@ button.primary:hover:not(:disabled) {
   align-items: center;
   gap: 6px;
   width: 100%;
-  height: 22px;
+  height: 28px;
   padding: 0 6px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--text);
-  font-size: 12px;
+  font-size: 13px;
   text-align: left;
   cursor: pointer;
   min-width: 0;
@@ -1015,7 +1015,7 @@ button.primary:hover:not(:disabled) {
 }
 
 .pr-chip.picked {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: var(--bg-3);
 }
 
 .pr-chip-num {
@@ -1074,9 +1074,9 @@ button.primary:hover:not(:disabled) {
   padding: 0 6px;
   border-radius: 999px;
   font-size: 11px;
-  line-height: 17px;
-  color: var(--bg-0);
-  background: var(--accent);
+  line-height: 18px;
+  color: var(--info);
+  border: 1px solid var(--info);
   font-weight: 600;
 }
 
@@ -1237,7 +1237,8 @@ button.primary:hover:not(:disabled) {
 }
 
 .graph-row.picked {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  background: var(--bg-2);
+  border-radius: 6px;
 }
 
 /* A mensagem do commit tem prioridade: ela ocupa o espaço livre e só encolhe quando a data não cabe mais. */
@@ -1253,16 +1254,17 @@ button.primary:hover:not(:disabled) {
   min-width: 4.5em;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 
 .ref {
   flex: none;
+  height: 20px;
   padding: 0 7px;
-  border-radius: 999px;
+  border-radius: 10px;
   font-size: 11px;
-  line-height: 17px;
+  line-height: 18px;
   border: 1px solid;
 }
 
@@ -2249,4 +2251,37 @@ kbd {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+}
+
+/* Grafo (itens 6 a 10): linhas de 44 px, nó de 5 px com anel do fundo, hash e título antes das pílulas, PRs com ícone de estado. */
+.graph-hash {
+  flex: none;
+  width: 56px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.graph-subject {
+  font-size: 14px;
+}
+
+.graph-subject.latest {
+  color: var(--text-strong);
+}
+
+.pr-corner .pr-state {
+  flex: none;
+}
+
+.pr-corner .pr-state.open {
+  color: var(--success);
+}
+
+.pr-corner .pr-state.draft {
+  color: var(--warning);
+}
+
+/* Detalhe de PR: painel de 300 px logo abaixo do bloco de PRs, no canto direito. */
+.graph-pop.graph-pop-pr {
+  width: 300px;
 }
