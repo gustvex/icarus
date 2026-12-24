@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { openUrl } from "@tauri-apps/plugin-opener";
-import { BranchGraph } from "./BranchGraph";
 
 type ActiveFile = { path: string; name: string; content: string };
 
@@ -16,7 +14,7 @@ type Props = {
   onTab: (tab: PanelTab) => void;
 };
 
-/** Coluna da direita: Git e Claude. Pull requests fica na coluna da esquerda. */
+/** Coluna da direita: Git e Claude. Pull requests ficam na aba Grafo. */
 export function SidePanel({ root, activeFile, onStatus, tab, onTab }: Props) {
   return (
     <aside className="panel">
@@ -88,84 +86,6 @@ function GitView({
       </div>
       {title && <div className="section-title">{title}</div>}
       <pre className="output">{output || "Escolha uma visão acima."}</pre>
-    </div>
-  );
-}
-
-type Pr = {
-  number: number;
-  title: string;
-  headRefName: string;
-  isDraft: boolean;
-  url: string;
-  author: { login: string } | null;
-};
-
-
-export function PrView({
-  root,
-  version,
-  onStatus,
-}: {
-  root: string;
-  version: number;
-  onStatus: (msg: string) => void;
-}) {
-  const [prs, setPrs] = useState<Pr[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const load = async () => {
-    setLoading(true);
-    try {
-      const raw = await invoke<string>("github_prs");
-      const list = JSON.parse(raw) as Pr[];
-      setPrs(list);
-      setError(null);
-    } catch (e) {
-      setError(String(e));
-      setPrs(null);
-      onStatus(String(e));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    load();
-    // Recarrega quando a pasta muda.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [root]);
-
-  return (
-    <div className="stack">
-      {/* Mesmo gráfico da página central: mostra onde cada PR está nas branches. */}
-      <BranchGraph root={root} version={version} />
-      <div className="row-buttons">
-        <button onClick={load} disabled={loading}>
-          {loading ? "Carregando…" : "Atualizar"}
-        </button>
-      </div>
-      {error && (
-        <p className="error">
-          Não consegui listar os PRs. Verifique se o GitHub CLI (<code>gh</code>) está
-          instalado e logado: {error}
-        </p>
-      )}
-      {prs && prs.length === 0 && <p className="muted">Nenhum PR aberto.</p>}
-      {prs?.map((pr) => (
-        <div key={pr.number} className="pr-item glass-card">
-          <button className="pr-card" onClick={() => openUrl(pr.url)}>
-            <span className="pr-title">
-              #{pr.number} {pr.title}
-              {pr.isDraft ? " (rascunho)" : ""}
-            </span>
-            <span className="muted">
-              {pr.headRefName} · {pr.author?.login ?? "desconhecido"}
-            </span>
-          </button>
-        </div>
-      ))}
     </div>
   );
 }

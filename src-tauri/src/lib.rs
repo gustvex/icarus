@@ -224,6 +224,22 @@ fn git_graph(state: State<AppState>) -> Result<String, String> {
     ]))
 }
 
+/// Arquivos de um commit (estado e caminho), sem diff: só para o painel de detalhes.
+#[tauri::command]
+fn git_commit_files(hash: String, state: State<AppState>) -> Result<String, String> {
+    if !valid_hash(&hash) {
+        return Err("Commit inválido.".to_string());
+    }
+    let root = root_of(&state)?;
+    run_cmd(Command::new("git").arg("-C").arg(&root).args([
+        "show",
+        "--name-status",
+        "--format=",
+        "--no-color",
+        hash.as_str(),
+    ]))
+}
+
 #[tauri::command]
 fn github_prs(state: State<AppState>) -> Result<String, String> {
     let root = root_of(&state)?;
@@ -233,8 +249,27 @@ fn github_prs(state: State<AppState>) -> Result<String, String> {
         "--limit",
         "30",
         "--json",
-        "number,title,headRefName,author,isDraft,url",
+        "number,title,headRefName,baseRefName,author,isDraft,url",
     ]))
+}
+
+/// Detalhes de um PR aberto: branches de origem e destino e arquivos alterados.
+#[tauri::command]
+fn github_pr_detail(number: u32, state: State<AppState>) -> Result<String, String> {
+    let root = root_of(&state)?;
+    let num = number.to_string();
+    run_cmd(Command::new("gh").current_dir(&root).args([
+        "pr",
+        "view",
+        num.as_str(),
+        "--json",
+        "number,title,author,headRefName,baseRefName,url,isDraft,files",
+    ]))
+}
+
+/// Hash de commit: de 7 a 40 caracteres hexadecimais (recusa opções como `--output=...`).
+fn valid_hash(s: &str) -> bool {
+    (7..=40).contains(&s.len()) && s.chars().all(|c| c.is_ascii_hexdigit())
 }
 
 // ---------- Terminal (PTY com Claude Code) ----------
@@ -420,7 +455,9 @@ pub fn run() {
             git_log,
             git_diff,
             git_graph,
+            git_commit_files,
             github_prs,
+            github_pr_detail,
             term_open,
             term_write,
             term_resize,
@@ -433,7 +470,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{id_taken, inside_root, safe_token};
+    use super::{id_taken, inside_root, safe_token, valid_hash};
     use std::collections::HashMap;
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -550,6 +587,15 @@ mod tests {
     fn safe_token_recusa_separadores_espacos_e_comandos() {
         for ruim in ["../x", "a/b", "a\\b", "a b", "a;rm -rf", "$(id)", "a|b", "a\nb", "é", "a\0b"] {
             assert!(!safe_token(ruim, 64), "deveria recusar {ruim:?}");
+        }
+    }
+
+    #[test]
+    fn valid_hash_aceita_hash_e_recusa_opcoes_e_lixo() {
+        assert!(valid_hash("abc1234"));
+        assert!(valid_hash("0123456789abcdef0123456789abcdef01234567"));
+        for ruim in ["", "abc", "--output=x", "zzzzzzz", "abc1234 ", &"a".repeat(41)] {
+            assert!(!valid_hash(ruim), "deveria recusar {ruim:?}");
         }
     }
 }

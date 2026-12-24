@@ -4,7 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import CodeMirror from "@uiw/react-codemirror";
 import { FileTree } from "./FileTree";
-import { PrView, SidePanel, type PanelTab } from "./SidePanel";
+import { SidePanel, type PanelTab } from "./SidePanel";
 import { BranchGraph } from "./BranchGraph";
 import { TerminalLauncher, TerminalSurface, modelName, type Place, type TermInfo } from "./Terminals";
 import { TerminalChooser } from "./TerminalChooser";
@@ -311,7 +311,8 @@ export default function App() {
         setPanelTab("claude");
         break;
       case "focusPrs":
-        document.querySelector(".prs-pane")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        // Os PRs ficam na aba Grafo, à direita do gráfico.
+        setView("graph");
         break;
       case "settings":
         setSettingsOpen(true);
@@ -410,16 +411,6 @@ export default function App() {
               <p className="muted">Abra uma pasta para ver os arquivos.</p>
             )}
           </div>
-          <section className="prs-pane" aria-label="Pull requests">
-            <div className="pane-title">Pull requests</div>
-            <div className="prs-body">
-              {root ? (
-                <PrView root={root} version={treeVersion} onStatus={setStatus} />
-              ) : (
-                <p className="muted">Abra uma pasta para ver os PRs.</p>
-              )}
-            </div>
-          </section>
         </aside>
 
         <div

@@ -170,34 +170,6 @@ code {
   border-left: 1px solid var(--glass-line);
 }
 
-/* Coluna da esquerda: arquivos em cima, Pull requests logo abaixo, sem rolar para ver os PRs. */
-.files-pane {
-  flex: 1 1 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.files-pane .tree {
-  flex: 1;
-  min-height: 0;
-}
-
-.prs-pane {
-  flex: 0 0 46%;
-  min-height: 160px;
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--glass-line);
-}
-
-.prs-body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 0 10px 10px;
-}
-
 /* Divisórias arrastáveis entre as três colunas. */
 .col-split {
   position: relative;
@@ -685,13 +657,186 @@ button.primary:hover:not(:disabled) {
 /* ----- Grafo de branches ----- */
 
 .graph-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  height: 100%;
+  min-height: 0;
+}
+
+.graph-main {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  gap: 8px;
+  min-width: 0;
   min-height: 0;
   padding: 10px 14px;
+}
+
+/* Painel da direita: PRs em cima (com rolagem própria) e detalhes embaixo. */
+.graph-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-left: 1px solid var(--line);
+  background: var(--bg-2);
+}
+
+.pr-section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 42%;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  gap: 6px;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  position: relative;
+}
+
+.pr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.pr-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 9px;
+  text-align: left;
+  border-radius: 8px;
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.03);
+  box-shadow: none;
+}
+
+.pr-row.picked {
+  background: rgba(122, 162, 247, 0.16);
+  border-color: rgba(122, 162, 247, 0.5);
+}
+
+.pr-row .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+/* Marcador de PR na linha do commit de origem. */
+.pr-badge {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 17px;
+  color: #0d1020;
+  background: var(--accent);
+  font-weight: 600;
+}
+
+.graph-details {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+}
+
+.detail-empty {
+  margin: 8px 2px;
+}
+
+.detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.detail-title {
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.detail-meta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.detail-meta dt {
+  color: var(--muted);
+}
+
+.detail-meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+}
+
+.file-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.file-path {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 11.5px;
+}
+
+.file-status {
+  flex: none;
+  width: 14px;
+  text-align: center;
+  font-family: ui-monospace, Menlo, monospace;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.file-status.s-A,
+.file-stat .add {
+  color: var(--ok);
+}
+
+.file-status.s-D,
+.file-stat .del {
+  color: var(--danger);
+}
+
+.file-status.s-M {
+  color: var(--warn);
+}
+
+.file-stat {
+  flex: none;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 11px;
 }
 
 .graph-head {
@@ -798,24 +943,6 @@ button.primary:hover:not(:disabled) {
   background: rgba(224, 175, 104, 0.1);
 }
 
-.graph-detail {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  font-size: 12px;
-  min-width: 0;
-}
-
-.graph-detail span:nth-child(2) {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* ----- Painel lateral e demais textos ----- */
 
 /* Abas do painel direito: mesmo estilo segmentado das abas do centro (classe .seg). */
@@ -868,18 +995,6 @@ button.primary:hover:not(:disabled) {
   overflow: auto;
 }
 
-.pr-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  text-align: left;
-  width: 100%;
-}
-
-.pr-title {
-  font-weight: 500;
-}
 
 
 .field {
@@ -1002,53 +1117,6 @@ button.primary:hover:not(:disabled) {
 .ico-folder,
 .ico-file {
   flex: none;
-}
-
-/* ----- PRs com gráfico ----- */
-
-.pr-item {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-
-.pr-item .pr-card {
-  background: transparent;
-  border: none;
-  padding: 0;
-  box-shadow: none;
-}
-
-.pr-graph {
-  display: block;
-  overflow: visible;
-}
-
-.pr-graph-empty {
-  padding: 4px 0;
-}
-
-.pr-label {
-  font-size: 11px;
-  fill: var(--muted);
-}
-
-.pr-label.ok {
-  fill: var(--ok);
-  font-weight: 600;
-}
-
-.pr-label.warn {
-  fill: var(--warn);
-}
-
-.pr-label.muted {
-  fill: var(--muted);
 }
 
 /* ----- Barra de visões: ajustes e atalhos ----- */
