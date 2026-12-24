@@ -16,7 +16,7 @@ import "./App.css";
 
 type OpenFile = { path: string; name: string; content: string; saved: string };
 type View = "editor" | "terminals" | "graph";
-/** "tela": janela com botões. "terminal": as perguntas aparecem numa janela de terminal. */
+/** "terminal" (padrão): as perguntas aparecem dentro de um terminal. "tela": janela com botões, só em Ajustes. */
 type AskMode = "tela" | "terminal";
 
 const VIEWS: { id: View; label: string }[] = [
@@ -26,7 +26,8 @@ const VIEWS: { id: View; label: string }[] = [
 ];
 
 const ASK_MODE_KEY = "minicode.askMode";
-const readAskMode = (): AskMode => (localStorage.getItem(ASK_MODE_KEY) === "terminal" ? "terminal" : "tela");
+// Padrão: perguntas no terminal. Só vira "tela" se o usuário escolher isso em Ajustes.
+const readAskMode = (): AskMode => (localStorage.getItem(ASK_MODE_KEY) === "tela" ? "tela" : "terminal");
 
 // Colunas laterais: larguras em pixels, guardadas entre aberturas do app.
 const COL_LEFT_KEY = "minicode.colLeft";
