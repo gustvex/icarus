@@ -469,6 +469,72 @@ export default function App() {
     };
   }, []);
 
+  // Ajustes na base da barra lateral; na aba Grafo, que oculta a barra, na base da própria aba.
+  const renderSettingsFoot = (extra: string) => (
+    <div className={`sidebar-foot ${extra}`.trim()}>
+      <button
+        className="icon-btn"
+        onClick={() => setPalette(true)}
+        aria-label="Lista de comandos"
+        title={tooltip("Lista de comandos", SHORTCUTS.palette)}
+      >
+        <Icon name="command" />
+      </button>
+      <button
+        className="icon-btn"
+        onClick={requestTerminal}
+        disabled={!root}
+        aria-label="Novo terminal"
+        title={tooltip("Novo terminal", SHORTCUTS.newTerminal)}
+      >
+        <Icon name="plus" />
+      </button>
+      <div className="settings-wrap" ref={settingsRef}>
+        <button
+          className="icon-btn"
+          onClick={() => setSettingsOpen((v) => !v)}
+          aria-label="Ajustes"
+          aria-expanded={settingsOpen}
+          title={tooltip("Ajustes")}
+        >
+          <Icon name="gear" />
+        </button>
+        {settingsOpen && (
+          <div className="popover" role="dialog" aria-label="Ajustes">
+            <div className="popover-title">Perguntas ao abrir terminal</div>
+            {(
+              [
+                ["tela", "Na tela", "Janela com lista para escolher"],
+                ["terminal", "No terminal", "Lista com setas dentro de um terminal"],
+              ] as [AskMode, string, string][]
+            ).map(([mode, label, sub]) => (
+              <button
+                key={mode}
+                role="radio"
+                aria-checked={askMode === mode}
+                className={`popover-choice ${askMode === mode ? "picked" : ""}`}
+                onClick={() => chooseMode(mode)}
+              >
+                <span className="choice-title">{label}</span>
+                <span className="choice-sub">{sub}</span>
+              </button>
+            ))}
+            <button
+              className="popover-choice"
+              onClick={() => {
+                setSettingsOpen(false);
+                setThemesOpen(true);
+              }}
+            >
+              <span className="choice-title">Temas...</span>
+              <span className="choice-sub">Cores do app, do editor e do terminal</span>
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <div className="app">
       <header className="topbar glass">
@@ -495,10 +561,13 @@ export default function App() {
       {!root && <Welcome onOpenFolder={openFolder} onOpenPalette={() => setPalette(true)} />}
 
       <div
-        className={root ? "workspace" : "workspace hidden"}
+        className={`${root ? "workspace" : "workspace hidden"}${view === "graph" ? " workspace-graph" : ""}`}
         ref={workspaceRef}
         style={{
-          gridTemplateColumns: `${colLeft}px ${DIVIDER_PX}px minmax(${CENTER_MIN}px, 1fr) ${DIVIDER_PX}px ${colRight}px`,
+          gridTemplateColumns:
+            view === "graph"
+              ? "minmax(0, 1fr)"
+              : `${colLeft}px ${DIVIDER_PX}px minmax(${CENTER_MIN}px, 1fr) ${DIVIDER_PX}px ${colRight}px`,
         }}
       >
         <aside className="sidebar glass">
@@ -515,6 +584,7 @@ export default function App() {
               <p className="muted">Abra uma pasta para ver os arquivos.</p>
             )}
           </div>
+          {view !== "graph" && renderSettingsFoot("")}
         </aside>
 
         <div
@@ -526,7 +596,7 @@ export default function App() {
         />
 
         <main className="editor-area">
-          <div className="view-bar glass">
+          <div className="view-switch">
             <div className="seg" role="tablist">
               {VIEWS.map((v) => (
                 <button
@@ -542,58 +612,8 @@ export default function App() {
                 </button>
               ))}
             </div>
-            <div className="bar-right">
-              <button onClick={() => setPalette(true)} title={tooltip("Lista de comandos", SHORTCUTS.palette)}>
-                <Icon name="command" /> Comandos
-              </button>
-              <button onClick={requestTerminal} disabled={!root} title={tooltip("Novo terminal", SHORTCUTS.newTerminal)}>
-                <Icon name="plus" /> Terminal
-              </button>
-              <div className="settings-wrap" ref={settingsRef}>
-                <button
-                  className="icon-btn"
-                  onClick={() => setSettingsOpen((v) => !v)}
-                  aria-label="Ajustes"
-                  aria-expanded={settingsOpen}
-                  title={tooltip("Ajustes")}
-                >
-                  <Icon name="gear" />
-                </button>
-                {settingsOpen && (
-                  <div className="popover glass" role="dialog" aria-label="Ajustes">
-                    <div className="popover-title">Perguntas ao abrir terminal</div>
-                    {(
-                      [
-                        ["tela", "Na tela", "Janela com lista para escolher"],
-                        ["terminal", "No terminal", "Lista com setas dentro de um terminal"],
-                      ] as [AskMode, string, string][]
-                    ).map(([mode, label, sub]) => (
-                      <button
-                        key={mode}
-                        role="radio"
-                        aria-checked={askMode === mode}
-                        className={`popover-choice ${askMode === mode ? "picked" : ""}`}
-                        onClick={() => chooseMode(mode)}
-                      >
-                        <span className="choice-title">{label}</span>
-                        <span className="choice-sub">{sub}</span>
-                      </button>
-                    ))}
-                    <button
-                      className="popover-choice"
-                      onClick={() => {
-                        setSettingsOpen(false);
-                        setThemesOpen(true);
-                      }}
-                    >
-                      <span className="choice-title">Temas...</span>
-                      <span className="choice-sub">Cores do app, do editor e do terminal</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
           </div>
+          <div className="view-bar glass" />
 
           <div className="view-body">
             <div className={`view ${view === "editor" ? "" : "hidden"}`}>
@@ -663,6 +683,7 @@ export default function App() {
                   <p className="muted">Abra uma pasta para ver o grafo.</p>
                 </div>
               )}
+              {root && view === "graph" && renderSettingsFoot("graph-foot")}
             </div>
           </div>
 

@@ -257,6 +257,13 @@ code {
   min-height: 0;
 }
 
+/* Aba Grafo ocupa a largura toda: esconde arquivos, divisores e painel direito (só nessa aba). */
+.workspace-graph > .sidebar,
+.workspace-graph > .col-split,
+.workspace-graph > .panel {
+  display: none;
+}
+
 .sidebar,
 .panel {
   min-height: 0;
@@ -268,6 +275,9 @@ code {
 
 .sidebar {
   border-right: 1px solid var(--glass-line);
+  /* Acima do terminal: o popover de Ajustes sai da barra lateral por cima da área de terminais. */
+  position: relative;
+  z-index: 45;
 }
 
 .panel {
@@ -368,12 +378,25 @@ code {
   z-index: 30;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   height: var(--bar-h);
   padding: 0 8px;
   border-width: 0 0 1px;
   border-radius: 0;
+}
+
+/* Seletor de visões (Editor / Terminais / Grafo) centralizado na janela inteira,
+   não no espaço da coluna central. Fixo, na faixa da barra de visões. */
+.view-switch {
+  position: fixed;
+  top: var(--bar-h);
+  left: 50%;
+  transform: translateX(-50%);
+  height: var(--bar-h);
+  display: flex;
+  align-items: center;
+  z-index: 31; /* acima de .view-bar (z 30), que fica embaixo na ordem do DOM */
 }
 
 .seg {
@@ -1199,65 +1222,131 @@ button.primary:hover:not(:disabled) {
   padding: 4px 0;
 }
 
-.graph {
-  display: flex;
-  align-items: flex-start;
-  min-width: 100%;
+/* Grafo estilo B (sprint 4, itens 5 a 7): main no centro, em âmbar; mensagens à esquerda; braços de PR à direita. */
+.bg-canvas {
+  position: relative;
+  width: 100%;
 }
 
-.graph-svg {
-  flex: none;
-  display: block;
+.bg-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  overflow: visible;
 }
 
-.graph-list {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-  padding-right: 8px;
-}
-
-.graph-row {
+.bg-row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: auto;
-  padding: 0 8px 0 4px;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  text-align: left;
+  border-radius: 6px;
+  cursor: pointer;
   white-space: nowrap;
+}
+
+.bg-row:hover {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.bg-row.picked {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.bg-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Texto à esquerda da main, alinhado à direita, com a mensagem antes do hash. */
+.bg-label {
+  flex: none;
+  width: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-right: 8px;
+  box-sizing: border-box;
   min-width: 0;
 }
 
-.graph-row:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: transparent;
-}
-
-.graph-row.picked {
-  background: var(--bg-2);
-  border-radius: 6px;
-}
-
-/* A mensagem do commit tem prioridade: ela ocupa o espaço livre e só encolhe quando a data não cabe mais. */
-.graph-subject {
-  flex: 1 1 0;
-  min-width: 6em;
+.bg-subject {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--text);
 }
 
-.graph-meta {
-  flex: 0 1 auto;
-  min-width: 4.5em;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.bg-subject.latest {
+  color: var(--text-strong);
+}
+
+.bg-hash {
+  flex: none;
   font-size: 12px;
   color: var(--text-muted);
+}
+
+/* Pílula no fim de cada braço: #nº, título curto e estado. */
+.bg-pill {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  height: 26px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border-radius: 13px;
+  border: 1px solid var(--arm, var(--border));
+  background: var(--bg-1);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  transition: opacity 120ms ease;
+}
+
+.bg-pill.draft {
+  border-style: dashed;
+}
+
+.bg-pill:hover {
+  background: var(--bg-2);
+}
+
+.bg-pill.dim {
+  opacity: 0.4;
+}
+
+.bg-pill-num {
+  flex: none;
+  font-weight: 600;
+  color: var(--arm, var(--text-strong));
+}
+
+.bg-pill-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bg-pill-state {
+  flex: none;
+  font-size: 11px;
+}
+
+.bg-pill.open .bg-pill-state {
+  color: var(--success);
+}
+
+.bg-pill.draft .bg-pill-state {
+  color: var(--warning);
 }
 
 .ref {
@@ -1472,18 +1561,6 @@ button.primary:hover:not(:disabled) {
 
 /* ----- Barra de visões: ajustes e atalhos ----- */
 
-.bar-right {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.bar-right button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .icon-btn {
   display: grid;
   place-items: center;
@@ -1494,6 +1571,44 @@ button.primary:hover:not(:disabled) {
 
 .settings-wrap {
   position: relative;
+}
+
+/* Ajustes na base da barra lateral, com o ícone centrado (como no VS Code). */
+.sidebar-foot {
+  flex: none;
+  margin-top: auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  border-top: 1px solid var(--glass-line);
+}
+
+.sidebar-foot .icon-btn {
+  width: 32px;
+  height: 32px;
+}
+
+.sidebar-foot .icon-btn svg {
+  display: block;
+}
+
+/* Aba Grafo: mesma base da barra lateral, no canto inferior esquerdo (240 px, como a barra). */
+.graph-foot {
+  align-self: flex-start;
+  width: 240px;
+  box-sizing: border-box;
+  margin-top: 0;
+  border-right: 1px solid var(--glass-line);
+}
+
+/* Abre para cima e para a direita, a partir do botão; fica dentro da janela. */
+.sidebar-foot .popover {
+  top: auto;
+  right: auto;
+  left: 0;
+  bottom: calc(100% + 8px);
 }
 
 .popover {
@@ -2303,22 +2418,6 @@ kbd {
   }
 }
 
-/* Grafo (itens 6 a 10): linhas de 44 px, nó de 5 px com anel do fundo, hash e título antes das pílulas, PRs com ícone de estado. */
-.graph-hash {
-  flex: none;
-  width: 56px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.graph-subject {
-  font-size: 14px;
-}
-
-.graph-subject.latest {
-  color: var(--text-strong);
-}
-
 .pr-corner .pr-state {
   flex: none;
 }
@@ -2479,4 +2578,140 @@ kbd {
 .model-effort {
   align-items: center;
   gap: 6px;
+}
+
+/* ---------- Worktrees (aba Grafo ▸ Worktrees) ---------- */
+.wt-view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  flex: 1;
+}
+
+.wt-toolbar,
+.wt-create {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wt-create {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-1);
+}
+
+.wt-create input {
+  flex: 1;
+  min-width: 220px;
+  font-family: var(--mono, ui-monospace, Menlo, monospace);
+}
+
+.wt-create-error {
+  width: 100%;
+  margin: 0;
+}
+
+.wt-body {
+  display: grid;
+  grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr);
+  gap: 16px;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}
+
+.wt-map-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wt-map-label {
+  font-size: 12px;
+  fill: var(--text-2);
+  font-family: var(--mono, ui-monospace, Menlo, monospace);
+}
+
+.wt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wt-card {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-1);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wt-card.current {
+  border-color: #ffb547;
+}
+
+.wt-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wt-name {
+  font-weight: 600;
+  font-family: var(--mono, ui-monospace, Menlo, monospace);
+  white-space: nowrap;
+}
+
+.wt-branch {
+  font-family: var(--mono, ui-monospace, Menlo, monospace);
+  font-size: 12px;
+  color: var(--text-2);
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.wt-state {
+  margin-left: auto;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+
+.wt-state.ok {
+  color: var(--success);
+}
+
+.wt-state.warn {
+  color: var(--warning);
+}
+
+.wt-line {
+  font-size: 13px;
+}
+
+.wt-line.warn {
+  color: var(--warning);
+}
+
+.wt-note {
+  margin: 0;
 }

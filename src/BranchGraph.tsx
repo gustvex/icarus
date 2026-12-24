@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { PrCorner, PrDetails, type Pr } from "./PrPanel";
+import { WorktreesView } from "./WorktreesView";
 import { useThemeState, type ThemeColors, type TokenKey } from "./themes";
 
-// Grafo de branches desenhado à mão em SVG. Cada faixa (lane) é uma coluna;
-// cada commit ocupa uma linha. O gráfico usa a área toda; os PRs ficam num bloco
-// pequeno no canto superior direito; detalhes abrem num painel flutuante
-// (Esc ou clique fora fecha).
+// Grafo estilo B (sprint 4, itens 5 a 9). A main fica no centro, em âmbar, com as mensagens à
+// esquerda. Cada PR sai do commit de origem num braço à direita, com uma pílula no fim.
+// Uma linha por commit. O bloco de PRs fica no canto superior direito e o detalhe do PR no
+// canto inferior direito. Commits de branches sem PR não entram no desenho desta versão.
+// Esc ou clique fora fecha o detalhe.
 
 type Commit = {
   hash: string;
@@ -17,26 +19,54 @@ type Commit = {
   subject: string;
 };
 
-type Row = {
-  col: number; // faixa onde o commit fica
-  hadTop: boolean; // havia uma linha vindo de cima para este commit
-  fromTop: number[]; // outras faixas que convergem para este commit
-  passes: number[]; // faixas que só passam reto por esta linha
-  edges: number[]; // faixas de destino dos pais (linha para baixo)
-};
-
 type Selection = { kind: "commit"; hash: string } | { kind: "pr"; number: number } | null;
 
-const ROW = 44;
-const LANE = 32;
-const PAD = 24;
+type Pill = { kind: "head" | "branch" | "remote" | "tag"; label: string; both?: boolean };
+
+/** Um PR desenhado como braço: a lane, o commit de ponta e o commit onde ele sai da main. */
+type Arm = {
+  pr: Pr;
+  lane: number;
+  tipHash: string;
+  forkHash: string | null;
+  hashes: string[];
+};
+
+type Graph = {
+  shown: Commit[]; // uma linha por commit desenhado, na ordem do Git
+  laneOf: Map<string, number>; // 0 = main, 1..n = braços
+  rowOf: Map<string, number>;
+  arms: Arm[];
+  mainTop: number | null;
+  mainBottom: number | null;
+};
+
+const ROW = 50;
+/** Coluna de texto à esquerda (alinhada à direita) e espaço até a linha da main. */
+const LABEL_W = 360;
+const GRAPH_PAD = 30;
+/** Distância horizontal entre a main e cada braço. */
+const LANE_STEP = 44;
+const NODE_R = 6; // nó de 12 px
+const MAIN_COLOR = "#ffb547";
+const MAIN_W = 5;
+const ARM_W = 3;
+const CORNER_R = 14; // raio da curva onde o braço deixa a main (12 a 16 px)
+const ARM_ON_W = 5;
+const DIM = 0.4;
 /** Altura de cada linha de PR no bloco do canto, e o que ocupa fora da lista (título, margens). */
 const PR_ROW = 30;
 const PR_OVERHEAD = 48;
-/** Largura do bloco de PRs (px). A lista de commits deixa esse espaço livre à direita. */
-const PR_BLOCK_W = 216;
 const PR_DETAIL_W = 300;
-const PR_DETAIL_H = 300;
+const PR_DETAIL_H = 220;
+// Pílula no fim do braço: largura máxima e folga à esquerda dela (ver `.bg-pill` em App.css).
+const PILL_MAX_W = 240;
+const PILL_OFFSET = 16;
+// Coluna da direita (bloco de PRs e detalhe) que o grafo evita quando o espaço é curto.
+const RIGHT_COL_W = PR_DETAIL_W + 24;
+
+const laneX = (lane: number) => LABEL_W + GRAPH_PAD + lane * LANE_STEP;
+const rowY = (row: number) => row * ROW + ROW / 2;
 
 function parse(raw: string): Commit[] {
   return raw
@@ -54,65 +84,6 @@ function parse(raw: string): Commit[] {
       };
     });
 }
-
-function layout(commits: Commit[]): { rows: Row[]; width: number } {
-  let lanes: (string | null)[] = [];
-  let width = 1;
-  const rows = commits.map((c) => {
-    const before = lanes;
-    let col = before.indexOf(c.hash);
-    const hadTop = col !== -1;
-    if (!hadTop) {
-      col = before.indexOf(null);
-      if (col === -1) col = before.length;
-    }
-
-    const after = before.slice();
-    const fromTop: number[] = [];
-    before.forEach((h, i) => {
-      if (h === c.hash && i !== col) {
-        fromTop.push(i);
-        after[i] = null;
-      }
-    });
-    after[col] = null;
-
-    const passes: number[] = [];
-    before.forEach((h, i) => {
-      if (h !== null && h !== c.hash) passes.push(i);
-    });
-
-    const edges: number[] = [];
-    c.parents.forEach((p, k) => {
-      const existing = after.indexOf(p);
-      if (existing !== -1) {
-        // Pai que já tem faixa (ex.: várias branches saindo do mesmo commit). O primeiro pai
-        // mantém a faixa do commit descendo reta até o pai: cada branch fica na sua faixa
-        // e converge no commit de origem, em vez de todas caírem na mesma coluna.
-        if (k === 0) {
-          after[col] = p;
-          edges.push(col);
-        } else {
-          edges.push(existing);
-        }
-        return;
-      }
-      let slot = k === 0 ? col : after.indexOf(null);
-      if (slot === -1) slot = after.length;
-      after[slot] = p;
-      edges.push(slot);
-    });
-
-    lanes = after;
-    while (lanes.length && lanes[lanes.length - 1] === null) lanes.pop();
-
-    width = Math.max(width, before.length, after.length, col + 1, ...edges.map((e) => e + 1), ...fromTop.map((i) => i + 1));
-    return { col, hadTop, fromTop, passes, edges };
-  });
-  return { rows, width };
-}
-
-type Pill = { kind: "head" | "branch" | "remote" | "tag"; label: string; both?: boolean };
 
 /**
  * Rótulos do commit. "x" e "origin/x" que apontam para o mesmo commit viram um rótulo só
@@ -156,27 +127,6 @@ function pillsOf(refs: string[]): Pill[] {
 /** Nome puro da branch numa referência do Git ("HEAD -> x", "origin/x" viram "x"). */
 const branchName = (raw: string) => raw.replace(/^HEAD -> /, "").replace(/^origin\//, "");
 
-const RELATIVO = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto", style: "short" });
-const UNIDADES: [Intl.RelativeTimeFormatUnit, number][] = [
-  ["year", 31536000],
-  ["month", 2592000],
-  ["week", 604800],
-  ["day", 86400],
-  ["hour", 3600],
-  ["minute", 60],
-];
-
-/** Tempo relativo em português ("há 2 h", "ontem") a partir da data ISO que o Git devolve. */
-function quandoRelativo(iso: string, now = Date.now()): string {
-  const t = Date.parse(iso);
-  if (Number.isNaN(t)) return iso;
-  const segundos = Math.round((t - now) / 1000);
-  for (const [unidade, tamanho] of UNIDADES) {
-    if (Math.abs(segundos) >= tamanho) return RELATIVO.format(Math.round(segundos / tamanho), unidade);
-  }
-  return RELATIVO.format(0, "second");
-}
-
 /** Data completa em português, para o painel de detalhes. */
 function quandoAbsoluto(iso: string): string {
   const t = Date.parse(iso);
@@ -201,88 +151,166 @@ function placePop(
 
 type Anchor = { x: number; y: number; h: number };
 
-function GraphSvg({
-  rows,
-  width,
-  commits,
-  prHashes,
+/**
+ * Monta o desenho. A main é a cadeia de primeiros pais a partir do HEAD. Cada PR com commit de
+ * ponta no histórico vira um braço, que sobe da main até a ponta. Só entram linhas da main e
+ * dos braços.
+ */
+function buildGraph(commits: Commit[], prs: Pr[]): Graph {
+  const byHash = new Map<string, Commit>(commits.map((c): [string, Commit] => [c.hash, c]));
+  const head = commits.find((c) => c.refs.some((r) => r === "HEAD" || r.startsWith("HEAD -> ")));
+
+  const main = new Set<string>();
+  let cur: string | undefined = head?.hash;
+  while (cur && byHash.has(cur) && !main.has(cur)) {
+    main.add(cur);
+    cur = byHash.get(cur)?.parents[0];
+  }
+
+  const laneOf = new Map<string, number>();
+  main.forEach((h) => laneOf.set(h, 0));
+
+  const arms: Arm[] = [];
+  for (const pr of prs) {
+    const tip = commits.find((c) => c.refs.some((r) => branchName(r) === pr.headRefName));
+    if (!tip) continue;
+    // Ponta já usada por outro braço: não desenha de novo.
+    if (laneOf.has(tip.hash) && !main.has(tip.hash)) continue;
+    const lane = arms.length + 1;
+    const hashes: string[] = [];
+    let at: string | undefined = tip.hash;
+    while (at && byHash.has(at) && !main.has(at) && !laneOf.has(at)) {
+      hashes.push(at);
+      laneOf.set(at, lane);
+      at = byHash.get(at)?.parents[0];
+    }
+    arms.push({ pr, lane, tipHash: tip.hash, forkHash: at && main.has(at) ? at : null, hashes });
+  }
+
+  const shown = commits.filter((c) => laneOf.has(c.hash));
+  const rowOf = new Map<string, number>(shown.map((c, i): [string, number] => [c.hash, i]));
+  const mainRows = shown.flatMap((c, i) => (laneOf.get(c.hash) === 0 ? [i] : []));
+  return {
+    shown,
+    laneOf,
+    rowOf,
+    arms,
+    mainTop: mainRows.length ? mainRows[0] : null,
+    mainBottom: mainRows.length ? mainRows[mainRows.length - 1] : null,
+  };
+}
+
+/** Linhas e nós do desenho (SVG). As pílulas e os textos são HTML, por cima. */
+function GraphLines({
+  graph,
   colors,
+  selected,
 }: {
-  rows: Row[];
-  width: number;
-  commits: Commit[];
-  prHashes: Set<string>;
+  graph: Graph;
   colors: ThemeColors;
+  selected: number | null;
 }) {
-  const x = (lane: number) => PAD + lane * LANE;
-  const colorOf = (lane: number) => colors[`lane${lane % 6}` as TokenKey];
-  const height = rows.length * ROW;
-  const svgWidth = PAD * 2 + width * LANE;
+  const armColor = (lane: number) => colors[`lane${lane % 6}` as TokenKey];
+  const width = laneX(graph.arms.length) + 40;
+  const height = graph.shown.length * ROW;
   const items: ReactElement[] = [];
 
-  rows.forEach((r, i) => {
-    const y0 = i * ROW;
-    const ym = y0 + ROW / 2;
-    const y1 = y0 + ROW;
-    const xc = x(r.col);
-    const commit = commits[i];
+  // Main: âmbar, 5 px, com brilho; para no último commit da main.
+  if (graph.mainTop !== null && graph.mainBottom !== null) {
+    items.push(
+      <line
+        key="main-line"
+        x1={laneX(0)}
+        y1={rowY(graph.mainTop)}
+        x2={laneX(0)}
+        y2={rowY(graph.mainBottom)}
+        stroke={MAIN_COLOR}
+        strokeWidth={MAIN_W}
+        strokeLinecap="round"
+        filter="url(#bg-glow)"
+      />,
+    );
+  }
 
-    r.passes.forEach((l) => {
-      items.push(
-        <line key={`p${i}-${l}`} x1={x(l)} y1={y0} x2={x(l)} y2={y1} stroke={colorOf(l)} strokeWidth={2} />,
-      );
-    });
-    if (r.hadTop) {
-      items.push(
-        <line key={`t${i}`} x1={xc} y1={y0} x2={xc} y2={ym} stroke={colorOf(r.col)} strokeWidth={2} />,
-      );
+  graph.arms.forEach((arm) => {
+    const tipRow = graph.rowOf.get(arm.tipHash);
+    if (tipRow === undefined) return;
+    const rows = arm.hashes.map((h) => graph.rowOf.get(h)).filter((r): r is number => r !== undefined);
+    const forkRow = arm.forkHash ? graph.rowOf.get(arm.forkHash) : undefined;
+    const x = laneX(arm.lane);
+    const isSel = selected === arm.pr.number;
+    const dim = selected !== null && !isSel;
+    const lowest = rows.length ? Math.max(...rows) : tipRow;
+    // Sai da main na linha do commit de origem, segue reto até a linha da ponta.
+    // Na saída da main, o canto vira curva (raio CORNER_R), sem quina.
+    let d: string | null;
+    if (forkRow !== undefined) {
+      const yF = rowY(forkRow);
+      const yT = rowY(tipRow);
+      const r = Math.min(CORNER_R, Math.abs(yF - yT), x - laneX(0));
+      if (r > 0) {
+        const s = Math.sign(yT - yF);
+        d = `M ${laneX(0)} ${yF} L ${x - r} ${yF} Q ${x} ${yF} ${x} ${yF + s * r} L ${x} ${yT}`;
+      } else {
+        d = `M ${laneX(0)} ${yF} L ${x} ${yF} L ${x} ${yT}`;
+      }
+    } else {
+      d = rows.length
+          ? `M ${x} ${rowY(lowest)} L ${x} ${rowY(tipRow)}`
+          : null;
     }
-    r.fromTop.forEach((l) => {
-      items.push(
+    if (!d) return;
+    items.push(
+      <g key={`arm-${arm.pr.number}`} opacity={dim ? DIM : 1}>
         <path
-          key={`f${i}-${l}`}
-          d={`M ${x(l)} ${y0} C ${x(l)} ${ym}, ${xc} ${y0}, ${xc} ${ym}`}
-          stroke={colorOf(l)}
-          strokeWidth={2}
+          d={d}
           fill="none"
-        />,
-      );
-    });
-    r.edges.forEach((t, k) => {
-      const xt = x(t);
-      items.push(
-        <path
-          key={`e${i}-${k}`}
-          d={`M ${xc} ${ym} C ${xc} ${y1}, ${xt} ${ym}, ${xt} ${y1}`}
-          stroke={colorOf(t)}
-          strokeWidth={2}
-          fill="none"
-        />,
-      );
-    });
+          stroke={armColor(arm.lane)}
+          strokeWidth={isSel ? ARM_ON_W : ARM_W}
+          strokeLinejoin="round"
+          filter={isSel ? "url(#bg-glow)" : undefined}
+        />
+        {rows.map((r) => (
+          <circle
+            key={`arm-node-${arm.pr.number}-${r}`}
+            cx={x}
+            cy={rowY(r)}
+            r={NODE_R}
+            fill={armColor(arm.lane)}
+            stroke={colors.bg1}
+            strokeWidth={2}
+          />
+        ))}
+      </g>,
+    );
+  });
 
-    const isMerge = commit.parents.length > 1;
-    // Commit que é a ponta de um PR aberto ganha um anel.
-    if (prHashes.has(commit.hash)) {
-      items.push(
-        <circle key={`pr${i}`} cx={xc} cy={ym} r={8} fill="none" style={{ stroke: colors.accent }} strokeWidth={1.5} />,
-      );
-    }
+  graph.shown.forEach((c, i) => {
+    if (graph.laneOf.get(c.hash) !== 0) return;
     items.push(
       <circle
-        key={`c${i}`}
-        cx={xc}
-        cy={ym}
-        r={5}
-        fill={isMerge ? colors.bg1 : colorOf(r.col)}
-        style={{ stroke: isMerge ? colorOf(r.col) : colors.bg1 }}
+        key={`main-node-${c.hash}`}
+        cx={laneX(0)}
+        cy={rowY(i)}
+        r={NODE_R}
+        fill={MAIN_COLOR}
+        stroke={colors.bg1}
         strokeWidth={2}
       />,
     );
   });
 
   return (
-    <svg className="graph-svg" width={svgWidth} height={height} aria-hidden="true">
+    <svg className="bg-svg" width={width} height={height} aria-hidden="true">
+      <defs>
+        <filter id="bg-glow" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="2.5" result="brilho" />
+          <feMerge>
+            <feMergeNode in="brilho" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
       {items}
     </svg>
   );
@@ -356,7 +384,7 @@ function CommitDetails({ commit }: { commit: Commit }) {
 
 export function BranchGraph({ root, version }: { root: string; version: number }) {
   const themeColors = useThemeState().colors;
-  const laneColor = (lane: number) => themeColors[`lane${lane % 6}` as TokenKey];
+  const laneColor = (lane: number) => (lane === 0 ? MAIN_COLOR : themeColors[`lane${lane % 6}` as TokenKey]);
   const [commits, setCommits] = useState<Commit[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -366,7 +394,10 @@ export function BranchGraph({ root, version }: { root: string; version: number }
   const [prLoading, setPrLoading] = useState(false);
   const [prOpen, setPrOpen] = useState(false);
   const [stageH, setStageH] = useState(0);
-  // Onde o usuário clicou (em relação ao gráfico) e onde o painel flutuante foi posto.
+  const [stageW, setStageW] = useState(0);
+  // Grafo de commits ou lista de worktrees (mesma aba, chave no topo).
+  const [sub, setSub] = useState<"grafo" | "worktrees">("grafo");
+  // Onde o usuário clicou num commit (em relação ao gráfico) e onde o painel foi posto.
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const [popPos, setPopPos] = useState<{ left: number; top: number } | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -422,14 +453,33 @@ export function BranchGraph({ root, version }: { root: string; version: number }
   useEffect(() => {
     const el = stageEl;
     if (!el) return;
-    const measure = () => setStageH(el.clientHeight);
+    const measure = () => {
+      setStageH(el.clientHeight);
+      setStageW(el.clientWidth);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
   }, [stageEl]);
 
-  // Painel flutuante: fecha com Esc ou com clique fora dele.
+  // Faixa do topo ocupada pelo bloco de PRs (altura medida): o grafo começa abaixo dela, para
+  // as pílulas dos braços nunca ficarem sob o bloco. Acompanha a abertura da lista completa.
+  const [prBandH, setPrBandH] = useState(0);
+  useEffect(() => {
+    const corner = stageEl?.querySelector<HTMLElement>(".pr-corner");
+    if (!corner) {
+      setPrBandH(0);
+      return;
+    }
+    const measure = () => setPrBandH(corner.offsetHeight + 18);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(corner);
+    return () => observer.disconnect();
+  }, [stageEl, prs, prOpen, prLoading, prError]);
+
+  // Painel de detalhe: fecha com Esc ou com clique fora dele.
   useEffect(() => {
     if (!selection) return;
     const onDown = (e: MouseEvent) => {
@@ -446,41 +496,24 @@ export function BranchGraph({ root, version }: { root: string; version: number }
     };
   }, [selection]);
 
-  const laid = useMemo(() => layout(commits), [commits]);
-
-  // Cada PR aponta para o commit que é a ponta da sua branch de origem.
-  const prsByHash = useMemo(() => {
-    const map = new Map<string, Pr[]>();
-    for (const pr of prs ?? []) {
-      const tip = commits.find((c) => c.refs.some((r) => branchName(r) === pr.headRefName));
-      if (!tip) continue;
-      map.set(tip.hash, [...(map.get(tip.hash) ?? []), pr]);
-    }
-    return map;
-  }, [prs, commits]);
-
-  const prHashes = useMemo(() => new Set(prsByHash.keys()), [prsByHash]);
+  const graph = useMemo(() => buildGraph(commits, prs ?? []), [commits, prs]);
 
   const pickedCommit = selection?.kind === "commit" ? commits.find((c) => c.hash === selection.hash) ?? null : null;
   const pickedPr = selection?.kind === "pr" ? prs?.find((p) => p.number === selection.number) ?? null : null;
+  const selectedArm = pickedPr ? graph.arms.find((a) => a.pr.number === pickedPr.number) ?? null : null;
 
   // Commit destacado no gráfico: o próprio, ou a ponta do PR escolhido.
-  const linkedHash =
-    selection?.kind === "commit"
-      ? selection.hash
-      : selection?.kind === "pr"
-        ? [...prsByHash.entries()].find(([, list]) => list.some((p) => p.number === selection.number))?.[0] ?? null
-        : null;
+  const linkedHash = pickedCommit ? pickedCommit.hash : selectedArm ? selectedArm.tipHash : null;
 
-  // Posiciona o painel perto do item clicado, depois que ele já foi desenhado (para medir o tamanho).
+  // Posiciona o painel do commit perto do item clicado, depois que ele já foi desenhado.
   useLayoutEffect(() => {
     const pop = popRef.current;
     const stage = stageRef.current;
-    if (!selection || !anchor || !pop || !stage) return;
+    if (!pickedCommit || !anchor || !pop || !stage) return;
     setPopPos(
       placePop(anchor, { w: pop.offsetWidth, h: pop.offsetHeight }, { w: stage.clientWidth, h: stage.clientHeight }),
     );
-  }, [selection, anchor]);
+  }, [pickedCommit, anchor]);
 
   const anchorOf = (el: HTMLElement): Anchor => {
     const s = stageRef.current?.getBoundingClientRect();
@@ -493,93 +526,144 @@ export function BranchGraph({ root, version }: { root: string; version: number }
     setSelection({ kind: "commit", hash });
   };
 
-  const selectPr = (pr: Pr, el: HTMLElement) => {
-    setAnchor(anchorOf(el));
+  const selectPr = (pr: Pr) => {
     setSelection({ kind: "pr", number: pr.number });
-    // Se a ponta do PR aparece no gráfico, rola até a linha dele.
-    const tip = commits.find((c) => (prsByHash.get(c.hash) ?? []).some((p) => p.number === pr.number));
-    if (tip) document.getElementById(`row-${tip.hash}`)?.scrollIntoView({ block: "nearest" });
+    // Se a ponta do PR aparece no gráfico, rola até a linha dela (ex.: clique na lista de PRs).
+    const tip = graph.arms.find((a) => a.pr.number === pr.number)?.tipHash;
+    if (tip) document.getElementById(`row-${tip}`)?.scrollIntoView({ block: "nearest" });
   };
 
   const capacity = Math.max(1, Math.floor((stageH - PR_OVERHEAD) / PR_ROW));
-  // Até onde o bloco de PRs desce (px a partir do topo): as linhas abaixo dele usam a largura toda.
-  const shownPrs = prs ? (prOpen ? prs.length : Math.min(prs.length, capacity)) : 0;
-  const prBlockBottom = shownPrs > 0 ? 10 + PR_OVERHEAD + shownPrs * PR_ROW : 0;
 
-  // Detalhe de PR: 300 × 300 px logo abaixo do bloco, no canto direito (conforme a especificação).
-  // Altura fixa com rolagem interna, para o detalhe nunca invadir as linhas de baixo.
-  const prDetailTop = prBlockBottom + 8;
+  // Com a largura toda (aba Grafo), as pílulas ficam longe da coluna da direita: nesse caso não
+  // reservamos faixa. Só reservamos quando as pílulas chegariam até ela (área estreita).
+  const armsRight = graph.arms.length > 0 ? laneX(graph.arms.length) + PILL_OFFSET + PILL_MAX_W : 0;
+  const sideCrowded = armsRight > stageW - RIGHT_COL_W;
+  const topBandH = sideCrowded ? prBandH : 0;
+
+  // Detalhe de PR: canto inferior direito. Se ele cruzar o grafo, rolam as linhas acima de uma faixa
+  // reservada embaixo; se não, fica sobre a área vazia da direita.
+  const detailBandH = pickedPr && sideCrowded ? PR_DETAIL_H + 18 : 0;
   const popStyle: CSSProperties = pickedPr
-    ? { left: "auto", right: 10, top: prDetailTop, width: PR_DETAIL_W, height: PR_DETAIL_H }
+    ? { top: "auto", left: "auto", right: 10, bottom: 10, width: PR_DETAIL_W, height: PR_DETAIL_H, maxHeight: "calc(100% - 20px)" }
     : popPos
       ? { left: popPos.left, top: popPos.top }
       : { visibility: "hidden" };
 
-  return (
-    <div className="graph-view">
-      <div className="graph-head">
-        <span className="muted small">Branches e commits · {commits.length} de todas as branches</span>
+  const head = (
+    <div className="graph-head">
+      <span className="muted small">
+        {sub === "grafo" ? `Branches e commits · ${commits.length} de todas as branches` : "Worktrees"}
+      </span>
+      <div className="seg" role="tablist" aria-label="Grafo ou worktrees">
+        <button role="tab" aria-selected={sub === "grafo"} className={sub === "grafo" ? "active" : ""} onClick={() => setSub("grafo")}>
+          Grafo
+        </button>
+        <button
+          role="tab"
+          aria-selected={sub === "worktrees"}
+          className={sub === "worktrees" ? "active" : ""}
+          onClick={() => setSub("worktrees")}
+        >
+          Worktrees
+        </button>
+      </div>
+      {sub === "grafo" ? (
         <button onClick={load} disabled={loading}>
           {loading ? "Carregando…" : "Atualizar"}
         </button>
+      ) : (
+        <span />
+      )}
+    </div>
+  );
+
+  if (sub === "worktrees") {
+    return (
+      <div className="graph-view">
+        {head}
+        <WorktreesView root={root} version={version} />
       </div>
+    );
+  }
+
+  return (
+    <div className="graph-view">
+      {head}
 
       {error && <p className="error">Não consegui ler o histórico: {error}</p>}
       {!error && !loading && commits.length === 0 && <p className="muted">Nenhum commit ainda nesta pasta.</p>}
 
       <div className="graph-stage" ref={attachStage}>
-        <div className="graph-scroll">
-          {commits.length > 0 && (
-            <div className="graph">
-              <GraphSvg rows={laid.rows} width={laid.width} commits={commits} prHashes={prHashes} colors={themeColors} />
-              <div className="graph-list">
-                {commits.map((c, i) => {
-                  const picked = c.hash === linkedHash;
-                  // Linhas que ficam sob o bloco de PRs deixam essa faixa livre; as de baixo usam a largura toda.
-                  const top = 4 + i * ROW;
-                  const underPrs = prBlockBottom > 0 && top < prBlockBottom;
-                  // Com o detalhe de PR aberto, as linhas que cruzam a altura dele também deixam a faixa direita livre.
-                  const underDetail = pickedPr !== null && top + ROW > prDetailTop && top < prDetailTop + PR_DETAIL_H;
-                  const rightGap = underDetail
-                    ? Math.max(underPrs ? PR_BLOCK_W + 8 : 0, PR_DETAIL_W + 18)
-                    : underPrs
-                      ? PR_BLOCK_W + 8
-                      : 0;
-                  // Cor da trilha do commit: pílulas e marca usam a mesma cor do nó no gráfico.
-                  const tint = laneColor(laid.rows[i]?.col ?? 0);
-                  return (
-                    <button
-                      key={c.hash}
-                      id={`row-${c.hash}`}
-                      className={`graph-row ${picked ? "picked" : ""}`}
-                      style={{ height: ROW, marginRight: rightGap }}
-                      title={c.hash}
-                      onClick={(e) => selectCommit(c.hash, e.currentTarget)}
-                    >
-                      <code className="graph-hash">{c.hash.slice(0, 7)}</code>
-                      <span className={`graph-subject${i === 0 ? " latest" : ""}`}>{c.subject}</span>
-                      {pillsOf(c.refs).map((p) => (
-                        <span
-                          key={`${p.kind}-${p.label}`}
-                          className={`ref ref-${p.kind}`}
-                          style={p.kind === "tag" ? undefined : p.kind === "head" ? { background: tint, borderColor: tint, color: themeColors.bg0 } : { color: tint, borderColor: tint }}
-                        >
-                          {p.label}
-                          {p.both && <i className="ref-dot" title="Também no origin" aria-label="Também no origin" />}
-                        </span>
-                      ))}
-                      {(prsByHash.get(c.hash) ?? []).map((pr) => (
-                        <span key={pr.number} className="pr-badge" title={pr.title}>
-                          #{pr.number}
-                        </span>
-                      ))}
-                      <span className="graph-meta" title={`${c.author} · ${quandoAbsoluto(c.when)}`}>
-                        {quandoRelativo(c.when)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+        <div className="graph-scroll" style={{ top: topBandH, bottom: detailBandH }}>
+          {graph.shown.length > 0 && (
+            <div className="bg-canvas" style={{ height: graph.shown.length * ROW }}>
+              <GraphLines graph={graph} colors={themeColors} selected={pickedPr?.number ?? null} />
+              {graph.shown.map((c, i) => {
+                const lane = graph.laneOf.get(c.hash) ?? 0;
+                const picked = c.hash === linkedHash;
+                return (
+                  <div
+                    key={c.hash}
+                    id={`row-${c.hash}`}
+                    role="button"
+                    tabIndex={0}
+                    className={`bg-row${picked ? " picked" : ""}`}
+                    style={{ height: ROW }}
+                    title={c.hash}
+                    onClick={(e) => selectCommit(c.hash, e.currentTarget)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        selectCommit(c.hash, e.currentTarget);
+                      }
+                    }}
+                  >
+                    <div className="bg-label">
+                      {pillsOf(c.refs).map((p) => {
+                        const tint = laneColor(lane);
+                        const style: CSSProperties | undefined =
+                          p.kind === "tag"
+                            ? undefined
+                            : p.kind === "head"
+                              ? { background: MAIN_COLOR, borderColor: MAIN_COLOR, color: themeColors.bg0 }
+                              : { color: tint, borderColor: tint };
+                        return (
+                          <span key={`${p.kind}-${p.label}`} className={`ref ref-${p.kind}`} style={style}>
+                            {p.label}
+                            {p.both && <i className="ref-dot" title="Também no origin" aria-label="Também no origin" />}
+                          </span>
+                        );
+                      })}
+                      <span className={`bg-subject${i === 0 ? " latest" : ""}`}>{c.subject}</span>
+                      <code className="bg-hash">{c.hash.slice(0, 7)}</code>
+                    </div>
+                    {graph.arms
+                      .filter((arm) => arm.tipHash === c.hash)
+                      .map((arm) => {
+                        const armColor = laneColor(arm.lane);
+                        const dimmed = pickedPr !== null && pickedPr.number !== arm.pr.number;
+                        return (
+                          <button
+                            key={arm.pr.number}
+                            type="button"
+                            className={`bg-pill ${arm.pr.isDraft ? "draft" : "open"}${dimmed ? " dim" : ""}`}
+                            style={{ left: laneX(arm.lane) + PILL_OFFSET, "--arm": armColor } as CSSProperties}
+                            title={arm.pr.title}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              selectPr(arm.pr);
+                            }}
+                          >
+                            <span className="bg-pill-num">#{arm.pr.number}</span>
+                            <span className="bg-pill-title">{arm.pr.title}</span>
+                            <span className="bg-pill-state">{arm.pr.isDraft ? "Rascunho" : "Aberto"}</span>
+                          </button>
+                        );
+                      })}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
@@ -589,7 +673,7 @@ export function BranchGraph({ root, version }: { root: string; version: number }
           error={prError}
           loading={prLoading}
           selected={pickedPr?.number ?? null}
-          onSelect={(pr, el) => selectPr(pr, el)}
+          onSelect={(pr) => selectPr(pr)}
           onRefresh={loadPrs}
           capacity={capacity}
           open={prOpen}

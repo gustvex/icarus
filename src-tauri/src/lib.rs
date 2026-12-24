@@ -29,6 +29,8 @@ pub struct TermSession {
     master: Box<dyn MasterPty + Send>,
     writer: Box<dyn Write + Send>,
     child: Box<dyn Child + Send + Sync>,
+    /// Pasta em que o terminal foi aberto (usada para ligar terminal e worktree).
+    cwd: PathBuf,
 }
 
 #[derive(Serialize, Clone)]
@@ -247,6 +249,174 @@ fn git_commit_files(hash: String, state: State<AppState>) -> Result<String, Stri
         "--no-color",
         hash.as_str(),
     ]))
+}
+
+/// Branch principal usada para contar os commits à frente.
+const MAIN_BRANCH: &str = "main";
+
+/// Uma entrada de `git worktree list --porcelain`, antes de juntar o status.
+#[derive(Debug, PartialEq, Default)]
+struct RawWorktree {
+    path: String,
+    head: String,
+    branch: Option<String>,
+    bare: bool,
+    locked: bool,
+    prunable: bool,
+}
+
+/// Lê a saída de `git worktree list --porcelain` (um bloco por worktree, separados por linha em branco).
+fn parse_worktree_porcelain(text: &str) -> Vec<RawWorktree> {
+    let mut out = Vec::new();
+    let mut cur: Option<RawWorktree> = None;
+    for line in text.lines() {
+        if line.is_empty() {
+            out.extend(cur.take());
+            continue;
+        }
+        if let Some(path) = line.strip_prefix("worktree ") {
+            out.extend(cur.take());
+            cur = Some(RawWorktree { path: path.to_string(), ..Default::default() });
+            continue;
+        }
+        let Some(w) = cur.as_mut() else { continue };
+        if let Some(h) = line.strip_prefix("HEAD ") {
+            w.head = h.to_string();
+        } else if let Some(b) = line.strip_prefix("branch ") {
+            w.branch = Some(b.strip_prefix("refs/heads/").unwrap_or(b).to_string());
+        } else if line == "bare" {
+            w.bare = true;
+        } else if line.starts_with("locked") {
+            w.locked = true;
+        } else if line.starts_with("prunable") {
+            w.prunable = true;
+        }
+    }
+    out.extend(cur.take());
+    out
+}
+
+/// Linhas de `git status --porcelain`: cada uma é uma alteração (ou arquivo novo).
+fn count_changes(status: &str) -> u32 {
+    status.lines().filter(|l| !l.trim().is_empty()).count() as u32
+}
+
+/// Número puro, como o `git rev-list --count` devolve.
+fn parse_count(s: &str) -> Option<u32> {
+    s.trim().parse().ok()
+}
+
+#[derive(Serialize)]
+pub struct WorktreeStatus {
+    path: String,
+    name: String,
+    branch: Option<String>,
+    head: String,
+    detached: bool,
+    bare: bool,
+    locked: bool,
+    prunable: bool,
+    /// A worktree da pasta aberta no app.
+    is_current: bool,
+    /// Arquivos alterados ou novos, sem commit.
+    changes: u32,
+    /// Commits que estão na worktree e não estão na main (None se a main não existir).
+    ahead_of_main: Option<u32>,
+    /// Ids dos terminais abertos dentro desta worktree.
+    terminals: Vec<String>,
+}
+
+/// Lista as worktrees do repo com branch, alterações, commits à frente da main e terminais.
+/// Só leitura: não cria nem remove worktree.
+#[tauri::command]
+fn git_worktrees(state: State<AppState>) -> Result<Vec<WorktreeStatus>, String> {
+    let root = root_of(&state)?;
+    let list = run_cmd(Command::new("git").arg("-C").arg(&root).args(["worktree", "list", "--porcelain"]))?;
+    // Terminais guardam o cwd em que foram abertos; copiamos a lista para soltar o lock logo.
+    let sessions: Vec<(String, PathBuf)> = state
+        .terms
+        .lock()
+        .map_err(|e| e.to_string())?
+        .iter()
+        .map(|(id, s)| (id.clone(), s.cwd.clone()))
+        .collect();
+    let same_dir = |a: &Path, b: &Path| {
+        a.canonicalize().unwrap_or_else(|_| a.to_path_buf())
+            == b.canonicalize().unwrap_or_else(|_| b.to_path_buf())
+    };
+
+    let mut out = Vec::new();
+    for w in parse_worktree_porcelain(&list) {
+        if w.bare {
+            continue;
+        }
+        let path = PathBuf::from(&w.path);
+        // Pasta sumida (prunable) não tem como rodar git nela.
+        let (changes, ahead) = if w.prunable {
+            (0, None)
+        } else {
+            let changes = run_cmd(Command::new("git").arg("-C").arg(&path).args(["status", "--porcelain"]))
+                .map(|s| count_changes(&s))
+                .unwrap_or(0);
+            let range = format!("{MAIN_BRANCH}..HEAD");
+            let ahead = run_cmd(Command::new("git").arg("-C").arg(&path).args(["rev-list", "--count", range.as_str()]))
+                .ok()
+                .and_then(|s| parse_count(&s));
+            (changes, ahead)
+        };
+        let terminals = sessions
+            .iter()
+            .filter(|(_, cwd)| same_dir(cwd, &path))
+            .map(|(id, _)| id.clone())
+            .collect();
+        out.push(WorktreeStatus {
+            name: path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+            is_current: same_dir(&root, &path),
+            head: w.head.chars().take(7).collect(),
+            detached: w.branch.is_none(),
+            branch: w.branch,
+            bare: w.bare,
+            locked: w.locked,
+            prunable: w.prunable,
+            changes,
+            ahead_of_main: ahead,
+            terminals,
+            path: w.path,
+        });
+    }
+    Ok(out)
+}
+
+/// Nome de branch seguro para `git worktree add -b`: sem opções (não começa com "-"), sem "..",
+/// sem barras repetidas e só com letras, números, "-", "_", "." e "/".
+fn valid_branch(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 100
+        && !s.starts_with('-')
+        && !s.starts_with('/')
+        && !s.ends_with('/')
+        && !s.ends_with('.')
+        && !s.contains("..")
+        && !s.contains("//")
+        && !s.contains(".lock")
+        && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c))
+}
+
+/// Cria uma worktree com branch nova, a partir da main, numa pasta `wt-<branch>` ao lado do repo.
+#[tauri::command]
+fn git_worktree_add(branch: String, state: State<AppState>) -> Result<String, String> {
+    if !valid_branch(&branch) {
+        return Err("Nome de branch inválido. Use letras, números, -, _, . e /.".into());
+    }
+    let root = root_of(&state)?;
+    let parent = root.parent().ok_or("A pasta do repositório não tem pasta pai")?;
+    let folder = format!("wt-{}", branch.replace('/', "-"));
+    let path = parent.join(&folder);
+    if path.exists() {
+        return Err(format!("Já existe uma pasta {folder} ao lado do repositório."));
+    }
+    run_cmd(Command::new("git").arg("-C").arg(&root).args(["worktree", "add", "-b", branch.as_str()]).arg(&path).arg(MAIN_BRANCH))?;
+    Ok(path.display().to_string())
 }
 
 #[tauri::command]
@@ -470,7 +640,7 @@ fn term_open(
             let _ = child.wait();
             return Err("Já existe um terminal com este identificador".into());
         }
-        terms.insert(id.clone(), TermSession { master: pair.master, writer, child });
+        terms.insert(id.clone(), TermSession { master: pair.master, writer, child, cwd: root.clone() });
     }
 
     // Lê a saída do PTY e envia para a interface até o processo encerrar.
@@ -551,6 +721,8 @@ pub fn run() {
             git_diff,
             git_graph,
             git_commit_files,
+            git_worktrees,
+            git_worktree_add,
             github_prs,
             github_pr_detail,
             term_open,
@@ -567,7 +739,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{id_taken, inside_root, safe_token, shell_bin, valid_effort, valid_hash, SHELL_MODEL};
+    use super::{id_taken, inside_root, safe_token, shell_bin, valid_branch, valid_effort, valid_hash, SHELL_MODEL};
     use std::collections::HashMap;
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -710,6 +882,56 @@ mod tests {
         assert!(valid_hash("0123456789abcdef0123456789abcdef01234567"));
         for ruim in ["", "abc", "--output=x", "zzzzzzz", "abc1234 ", &"a".repeat(41)] {
             assert!(!valid_hash(ruim), "deveria recusar {ruim:?}");
+        }
+    }
+
+    #[test]
+    fn parse_worktree_porcelain_le_blocos_com_branch_detached_locked_e_prunable() {
+        let texto = "worktree /repo\nHEAD 1111111aaaa\nbranch refs/heads/sprint-4\n\n\
+worktree /repo-dev2\nHEAD 2222222bbbb\nbranch refs/heads/sprint-4-dev2\nlocked motivo\n\n\
+worktree /repo-solta\nHEAD 3333333cccc\ndetached\nprunable gitdir file points to non-existent location\n\n\
+worktree /repo.git\nbare\n";
+        let w = super::parse_worktree_porcelain(texto);
+        assert_eq!(w.len(), 4);
+        assert_eq!(w[0].path, "/repo");
+        assert_eq!(w[0].branch.as_deref(), Some("sprint-4"));
+        assert!(!w[0].locked && !w[0].prunable && !w[0].bare);
+        assert!(w[1].locked);
+        assert_eq!(w[1].branch.as_deref(), Some("sprint-4-dev2"));
+        assert_eq!(w[2].branch, None);
+        assert!(w[2].prunable);
+        assert!(w[3].bare);
+    }
+
+    #[test]
+    fn parse_worktree_porcelain_aceita_texto_vazio_e_sem_quebra_final() {
+        assert!(super::parse_worktree_porcelain("").is_empty());
+        let w = super::parse_worktree_porcelain("worktree /a\nHEAD abc\nbranch refs/heads/main");
+        assert_eq!(w.len(), 1);
+        assert_eq!(w[0].branch.as_deref(), Some("main"));
+    }
+
+    #[test]
+    fn count_changes_conta_linhas_nao_vazias_do_status() {
+        assert_eq!(super::count_changes(""), 0);
+        assert_eq!(super::count_changes(" M src/a.ts\n?? novo.txt\n"), 2);
+    }
+
+    #[test]
+    fn parse_count_aceita_numero_e_recusa_lixo() {
+        assert_eq!(super::parse_count("3\n"), Some(3));
+        assert_eq!(super::parse_count("0"), Some(0));
+        assert_eq!(super::parse_count("fatal: bad revision"), None);
+        assert_eq!(super::parse_count(""), None);
+    }
+
+    #[test]
+    fn valid_branch_aceita_nomes_comuns_e_recusa_opcoes_e_caminhos_ruins() {
+        for ok in ["feat/login", "fix-porta_1.2", "main"] {
+            assert!(valid_branch(ok), "deveria aceitar {ok:?}");
+        }
+        for ruim in ["", "-x", "--force", "a..b", "a//b", "/a", "a/", "a.", "a b", "a;rm", "$(id)", "a.lock", "é"] {
+            assert!(!valid_branch(ruim), "deveria recusar {ruim:?}");
         }
     }
 }
