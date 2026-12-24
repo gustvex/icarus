@@ -1504,7 +1504,8 @@ button.primary:hover:not(:disabled) {
   padding: 10px;
   border-radius: 14px;
   border: 1px solid var(--glass-line);
-  background: color-mix(in srgb, var(--bg-1) 90%, transparent);
+  /* Mais opaco que as outras superfícies de vidro: o texto precisa ler sobre o grafo. */
+  background: color-mix(in srgb, var(--bg-1) 98%, transparent);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-shine), 0 16px 40px rgba(0, 0, 0, 0.4);
