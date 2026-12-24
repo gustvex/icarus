@@ -4,6 +4,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { subscribeTerm } from "./terminalBus";
+import { TERMINAL_THEME } from "./palette";
 
 export type Place = "tab" | "bottom";
 export type TermInfo = { id: string; model: string; place: Place; ended: boolean };
@@ -31,12 +32,7 @@ function TerminalPane({ id, active }: { id: string; active: boolean }) {
       fontFamily: 'ui-monospace, Menlo, "SF Mono", monospace',
       fontSize: 13,
       scrollback: 5000,
-      theme: {
-        background: "#16181d",
-        foreground: "#d7dae0",
-        cursor: "#7aa2f7",
-        selectionBackground: "#3a4150",
-      },
+      theme: TERMINAL_THEME,
     });
     const fit = new FitAddon();
     term.loadAddon(fit);

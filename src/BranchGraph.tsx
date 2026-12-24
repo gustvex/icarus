@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { PrDetails, PrList, type Pr } from "./PrPanel";
+import { PALETTE } from "./palette";
 
 // Grafo de branches desenhado à mão em SVG. Cada faixa (lane) é uma coluna;
 // cada commit ocupa uma linha. Não usa biblioteca de grafo.
@@ -28,8 +29,7 @@ type Selection = { kind: "commit"; hash: string } | { kind: "pr"; number: number
 const ROW = 30;
 const LANE = 16;
 const PAD = 14;
-const COLORS = ["#7aa2f7", "#9ece6a", "#e0af68", "#bb9af7", "#7dcfff", "#f7768e", "#ff9e64", "#73daca"];
-const colorOf = (lane: number) => COLORS[lane % COLORS.length];
+const colorOf = (lane: number) => PALETTE.lanes[lane % PALETTE.lanes.length];
 
 function parse(raw: string): Commit[] {
   return raw
@@ -172,7 +172,7 @@ function GraphSvg({
     // Commit que é a ponta de um PR aberto ganha um anel azul.
     if (prHashes.has(commit.hash)) {
       items.push(
-        <circle key={`pr${i}`} cx={xc} cy={ym} r={8} fill="none" style={{ stroke: "#7aa2f7" }} strokeWidth={1.5} />,
+        <circle key={`pr${i}`} cx={xc} cy={ym} r={8} fill="none" style={{ stroke: PALETTE.accent }} strokeWidth={1.5} />,
       );
     }
     items.push(
@@ -181,7 +181,7 @@ function GraphSvg({
         cx={xc}
         cy={ym}
         r={isHead ? 6 : 4.5}
-        fill={isMerge ? "#1b1d21" : colorOf(r.col)}
+        fill={isMerge ? PALETTE.bg1 : colorOf(r.col)}
         stroke={colorOf(r.col)}
         strokeWidth={isHead ? 2.5 : 2}
       />,

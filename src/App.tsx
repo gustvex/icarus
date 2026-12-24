@@ -10,6 +10,7 @@ import { TerminalLauncher, TerminalSurface, modelName, type Place, type TermInfo
 import { TerminalChooser } from "./TerminalChooser";
 import { forgetTerm } from "./terminalBus";
 import { languageFor } from "./languages";
+import { icarusEditor } from "./editorTheme";
 import { Icon } from "./Icons";
 import { COMMAND_GROUPS, SHORTCUTS, isShortcut, tooltip, type CommandId } from "./commands";
 import "./App.css";
@@ -517,8 +518,8 @@ export default function App() {
                   className="editor"
                   value={active.content}
                   height="100%"
-                  theme="dark"
-                  extensions={languageFor(active.name)}
+                  theme="none"
+                  extensions={[...languageFor(active.name), ...icarusEditor]}
                   onChange={(value) => updateContent(active.path, value)}
                 />
               ) : (

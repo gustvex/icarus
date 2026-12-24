@@ -1,4 +1,5 @@
 // Ícones desenhados à mão em SVG (sem biblioteca). Traço fino, cantos arredondados.
+import { PALETTE } from "./palette";
 
 type IconProps = { size?: number; color?: string };
 
@@ -24,7 +25,7 @@ export function Chevron({ open, size = 12 }: { open: boolean; size?: number }) {
 
 export function FolderIcon({ open, size = 15 }: { open: boolean; size?: number }) {
   return (
-    <svg {...base(size)} className="ico-folder" style={{ color: open ? "#e0af68" : "#c9a45c" }}>
+    <svg {...base(size)} className="ico-folder" style={{ color: open ? PALETTE.text : PALETTE.text2 }}>
       {open ? (
         <path d="M1.8 4.2c0-.7.5-1.2 1.2-1.2h3l1.2 1.4h5.8c.7 0 1.2.5 1.2 1.2v.4H4.2L2 12.2V4.2zM3.7 6.9h11.2l-1.8 5.6c-.1.4-.5.7-.9.7H2.5l1.2-6.3z" fill="currentColor" stroke="none" fillOpacity="0.9" />
       ) : (
@@ -36,28 +37,28 @@ export function FolderIcon({ open, size = 15 }: { open: boolean; size?: number }
 
 // Cor por tipo de arquivo, pensada para fundo escuro.
 const TYPE: Record<string, { color: string; label?: string }> = {
-  ts: { color: "#7aa2f7" },
-  tsx: { color: "#7dcfff" },
-  js: { color: "#e0af68" },
-  jsx: { color: "#e0af68" },
-  rs: { color: "#ff9e64" },
-  json: { color: "#e0af68" },
-  md: { color: "#9ece6a" },
-  css: { color: "#bb9af7" },
-  html: { color: "#f7768e" },
-  py: { color: "#7dcfff" },
-  toml: { color: "#ff9e64" },
-  lock: { color: "#8a909c" },
-  svg: { color: "#73daca" },
-  png: { color: "#73daca" },
-  jpg: { color: "#73daca" },
-  ico: { color: "#73daca" },
-  icns: { color: "#73daca" },
+  ts: { color: PALETTE.function },
+  tsx: { color: PALETTE.function },
+  js: { color: PALETTE.number },
+  jsx: { color: PALETTE.number },
+  rs: { color: PALETTE.type },
+  json: { color: PALETTE.warning },
+  md: { color: PALETTE.string },
+  css: { color: PALETTE.keyword },
+  html: { color: PALETTE.error },
+  py: { color: PALETTE.type },
+  toml: { color: PALETTE.warning },
+  lock: { color: PALETTE.textMuted },
+  svg: { color: PALETTE.text2 },
+  png: { color: PALETTE.text2 },
+  jpg: { color: PALETTE.text2 },
+  ico: { color: PALETTE.text2 },
+  icns: { color: PALETTE.text2 },
 };
 
 export function fileColor(name: string): string {
   const ext = name.includes(".") ? name.split(".").pop()!.toLowerCase() : "";
-  return TYPE[ext]?.color ?? "#8a909c";
+  return TYPE[ext]?.color ?? PALETTE.textMuted;
 }
 
 export function FileIcon({ name, size = 14 }: { name: string; size?: number }) {

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { MODELS, type Place } from "./Terminals";
+import { TERMINAL_THEME } from "./palette";
 
 // Modo "perguntas no terminal": as perguntas aparecem numa janela de terminal,
 // e você responde digitando. Não abre o Claude Code até as três respostas estarem certas.
@@ -32,7 +33,7 @@ export function TerminalChooser({ onDone, onCancel }: Props) {
       cursorBlink: true,
       fontFamily: 'ui-monospace, Menlo, "SF Mono", monospace',
       fontSize: 13,
-      theme: { background: "#16181d", foreground: "#d7dae0", cursor: "#7aa2f7", selectionBackground: "#3a4150" },
+      theme: TERMINAL_THEME,
     });
     term.open(host);
     term.focus();
