@@ -1,13 +1,17 @@
 /* Painel direito (Git e Claude) recolhível: espelho da barra de arquivos (telas 12 e 12b).
    Menu e botões vêm de src/ui; aqui fica só a disposição. */
 
-/* Superfície neo, sem a linha de divisão à esquerda. */
+/* Cartão de coluna, com o raio e a sombra das outras colunas. Sem linha e sem margem própria:
+   o vão é da grade. O que rola dentro é recortado nos cantos (dicas e popovers saem por portal). */
 .panel {
   background: var(--bg-neo);
-  border-left: 0;
+  border: 0;
+  border-radius: var(--neo-r-coluna);
+  box-shadow: var(--neo-sombra-coluna);
+  overflow: hidden;
 }
 
-/* Faixa do topo, na altura da barra de visões: o menu fica no mesmo eixo do seletor do centro. */
+/* Cabeçalho na altura das outras colunas: o menu fica no mesmo eixo de "Arquivos" e das abas. */
 .panel-top {
   flex: none;
   display: flex;
@@ -21,6 +25,11 @@
 .panel.collapsed .panel-top {
   justify-content: center;
   padding: 0;
+}
+
+/* Espelho da barra de arquivos: botão do lado de dentro, com o ícone invertido. */
+.panel-toggle svg {
+  transform: scaleX(-1);
 }
 
 .panel-rail {
@@ -62,10 +71,40 @@
   padding: 4px 0;
 }
 
+/* Caixa de marcar em neomorfismo (src/ui não tem esse controle). */
 .claude-opcoes input {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
   flex: none;
-  margin: 2px 0 0;
-  accent-color: var(--accent);
+  place-content: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--neo-r-trilho-progresso);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+.claude-opcoes input:checked {
+  background: var(--accent);
+}
+
+/* O visto: dois lados de um retângulo girado. */
+.claude-opcoes input:checked::after {
+  content: "";
+  width: 4px;
+  height: 8px;
+  border: solid var(--on-accent);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+
+.claude-opcoes input:focus-visible {
+  outline: var(--neo-foco-largura) solid var(--accent);
+  outline-offset: 2px;
 }
 
 .claude-opcao-texto {

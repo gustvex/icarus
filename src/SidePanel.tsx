@@ -76,8 +76,8 @@ export function SidePanel({
   return (
     <aside className="panel">
       <div className="panel-top">
-        <MenuSegmentado rotulo="Painel" itens={ABAS} valor={tab} onMudar={onTab} esticar />
         {botaoRecolher}
+        <MenuSegmentado rotulo="Painel" itens={ABAS} valor={tab} onMudar={onTab} esticar />
       </div>
       <div className="panel-body" role="tabpanel" aria-label={tab === "git" ? "Git" : "Claude"}>
         {!root && <p className="ui-nota">Abra uma pasta para usar este painel.</p>}

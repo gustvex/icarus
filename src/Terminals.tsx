@@ -195,7 +195,7 @@ const ROTULO_ESTADO: Record<Estado, string> = {
 };
 
 /** Cores da bolinha dos cartões dos filhos, em ordem. */
-const CORES_FILHOS = ["var(--info)", "var(--success)", "var(--accent)", "var(--text-2)"];
+const CORES_FILHOS = ["var(--info)", "var(--success)", "var(--accent)", "var(--neo-texto-2)"];
 
 const nomeDe = (s: TermInfo) => (s.papel === "orquestrador" ? "orquestrador" : sessionName(s.model));
 

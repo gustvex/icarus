@@ -209,7 +209,7 @@ function StatusView({ texto }: { texto: string }) {
   const [mensagem, setMensagem] = useState("");
   const total = s.files.length;
   const grupos: { kind: FileKind; rotulo: string; cor: string }[] = [
-    { kind: "modificado", rotulo: "Modificados", cor: "var(--text-2)" },
+    { kind: "modificado", rotulo: "Modificados", cor: "var(--neo-texto-2)" },
     { kind: "novo", rotulo: "Novos", cor: "var(--success)" },
     { kind: "apagado", rotulo: "Removidos", cor: "var(--error)" },
   ];
@@ -390,10 +390,13 @@ function HistoryView({ texto }: { texto: string }) {
             {layout.rows.map((r) => (
               <li key={r.commit.hash} style={{ height: LINHA_H }}>
                 <TextoCortavel texto={r.commit.subject} className="gp-msg" />
-                <TextoCortavel
-                  texto={`${r.commit.short} · ${r.commit.author} · ${tempoRelativo(r.commit.date, agora)}`}
-                  className="gp-meta"
-                />
+                {/* Em coluna estreita o código do commit sai da linha e fica só na dica. */}
+                <Dica texto={`${r.commit.short} · ${r.commit.author} · ${tempoRelativo(r.commit.date, agora)}`} bloco>
+                  <span className="ui-corte gp-meta">
+                    <span className="gp-hash">{r.commit.short} · </span>
+                    {r.commit.author} · {tempoRelativo(r.commit.date, agora)}
+                  </span>
+                </Dica>
               </li>
             ))}
           </ol>
