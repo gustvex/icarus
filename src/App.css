@@ -672,7 +672,7 @@ code {
   gap: 8px;
   padding: 12px;
   border-radius: 14px;
-  background: var(--glass-fill), color-mix(in srgb, var(--bg-1) 80%, transparent);
+  background: color-mix(in srgb, var(--bg-1) 90%, transparent);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-line);
@@ -1087,7 +1087,7 @@ button.primary:hover:not(:disabled) {
   padding: 12px;
   border: 1px solid var(--glass-line);
   border-radius: 10px;
-  background: var(--glass-fill), color-mix(in srgb, var(--bg-1) 80%, transparent);
+  background: color-mix(in srgb, var(--bg-1) 90%, transparent);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-shine), 0 14px 36px rgba(0, 0, 0, 0.5);
@@ -1499,7 +1499,7 @@ button.primary:hover:not(:disabled) {
   padding: 10px;
   border-radius: 14px;
   border: 1px solid var(--glass-line);
-  background: var(--glass-fill), color-mix(in srgb, var(--bg-1) 80%, transparent);
+  background: color-mix(in srgb, var(--bg-1) 90%, transparent);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-shine), 0 16px 40px rgba(0, 0, 0, 0.4);
@@ -1671,7 +1671,7 @@ button.primary:hover:not(:disabled) {
   z-index: 60;
   width: 300px;
   border: 1px solid var(--glass-line);
-  background: var(--glass-fill), color-mix(in srgb, var(--bg-1) 80%, transparent);
+  background: color-mix(in srgb, var(--bg-1) 90%, transparent);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-shine), 0 14px 36px rgba(0, 0, 0, 0.5);
