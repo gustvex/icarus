@@ -188,7 +188,7 @@ const ROTULO_ESTADO: Record<Estado, string> = {
 };
 
 /** Cores da borda esquerda dos cartões dos filhos, em ordem. */
-const CORES_FILHOS = ["var(--info)", "var(--success)", "var(--warning)", "var(--accent)"];
+const CORES_FILHOS = ["var(--info)", "var(--success)", "var(--accent)", "var(--text-2)"];
 
 const nomeDe = (s: TermInfo) => (s.papel === "orquestrador" ? "orquestrador" : sessionName(s.model));
 
@@ -492,12 +492,12 @@ export function TerminalLauncher({ onCancel, onConfirm }: LauncherProps) {
 
   return (
     <div
-      className="scrim"
+      className="scrim launch-scrim"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onCancel();
       }}
     >
-      <div className="modal glass" role="dialog" aria-modal="true" aria-labelledby="launch-title">
+      <div className="modal glass launch-modal" role="dialog" aria-modal="true" aria-labelledby="launch-title">
         <div>
           <h2 id="launch-title">Novo terminal com Claude Code</h2>
           <p className="muted small">

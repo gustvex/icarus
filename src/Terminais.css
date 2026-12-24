@@ -45,10 +45,12 @@
   color: var(--bg-0);
 }
 
-/* Seletor do "+" (sprint 4, item 4): fundo sólido 100% opaco, mesma cor dos modais. Sem vidro nem desfoque. */
+/* Seletor do "+" (sprint 4, item 4): cartão sólido, sem vidro nem desfoque. Kit neomórfico: sombra elevada e raio 24. */
 .scrim .chooser {
-  background: var(--modal-solid);
-  border: 1px solid var(--modal-line);
+  background: var(--neo-cartao);
+  border: 0;
+  border-radius: var(--neo-r-modal);
+  box-shadow: var(--neo-elevado);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -252,4 +254,140 @@
 
 .estado-chip.erro {
   color: var(--error);
+}
+
+/* ----- Kit neomórfico (passo 2): abas com mascote, botões de estado vazio e modais.
+   Tokens em neo.css. Botão secundário nos 5 estados: normal, hover, pressionado, foco e desativado. ----- */
+
+/* Faixa de abas: superfície neomórfica. Aba inativa elevada, ativa afundada. */
+.term-bar {
+  background: var(--bg-neo);
+}
+
+.term-bar .term-pill {
+  background: var(--bg-neo);
+  border: 0;
+  border-radius: var(--neo-r-aba);
+  height: var(--neo-h-aba);
+  color: var(--neo-texto-2);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+.term-bar .term-pill:hover {
+  box-shadow: var(--neo-hover);
+  color: var(--neo-texto);
+}
+
+.term-bar .term-pill.active {
+  box-shadow: var(--neo-afundado);
+  color: var(--neo-texto);
+}
+
+.term-bar .pill-add {
+  background: var(--bg-neo);
+  border: 0;
+  border-radius: var(--neo-r-quadrado);
+  color: var(--neo-texto);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+.term-bar .pill-add:hover {
+  box-shadow: var(--neo-hover);
+}
+
+.term-bar .pill-add:active {
+  box-shadow: var(--neo-afundado);
+}
+
+/* Foco pelo teclado: contorno de 2 px no acento, com 4 px de folga (item 50). */
+.term-bar .term-pill:focus-visible,
+.term-bar .pill-add:focus-visible,
+.term-vazio-acoes button:focus-visible,
+.launch-modal .modal-foot button:focus-visible,
+.launch-modal .choice-row:focus-visible {
+  outline: var(--neo-foco-largura) solid var(--accent);
+  outline-offset: var(--neo-foco-folga);
+}
+
+/* Botão secundário (estado vazio e rodapé do modal): elevado, afundado ao pressionar, desativado sem sombra. */
+.term-vazio-acoes button:not(.term-vazio-principal),
+.launch-modal .modal-foot button {
+  height: var(--neo-h-pilula);
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--neo-r-pilula);
+  background: var(--bg-neo);
+  color: var(--neo-texto);
+  box-shadow: var(--neo-elevado-pequeno);
+  transition: box-shadow 120ms ease, color 120ms ease;
+}
+
+.term-vazio-acoes button:not(.term-vazio-principal):hover:not(:disabled),
+.launch-modal .modal-foot button:hover:not(:disabled) {
+  box-shadow: var(--neo-hover);
+}
+
+.term-vazio-acoes button:not(.term-vazio-principal):active:not(:disabled),
+.launch-modal .modal-foot button:active:not(:disabled) {
+  box-shadow: var(--neo-afundado);
+}
+
+.term-vazio-acoes button:not(.term-vazio-principal):disabled,
+.launch-modal .modal-foot button:disabled {
+  color: var(--neo-desativado);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* Botão primário: acento com texto escuro (#17181e, igual a --bg-0). */
+.term-vazio-acoes .term-vazio-principal {
+  height: var(--neo-h-pilula);
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--neo-r-pilula);
+  background: var(--accent);
+  color: var(--bg-0);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+.term-vazio-acoes .term-vazio-principal:hover:not(:disabled) {
+  box-shadow: var(--neo-hover);
+}
+
+.term-vazio-acoes .term-vazio-principal:active:not(:disabled) {
+  box-shadow: var(--neo-afundado);
+}
+
+.term-vazio-acoes .term-vazio-principal:disabled {
+  background: var(--neo-desativado);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* Modais de terminal: véu #0b0c10 a 60% e cartão sólido com sombra elevada. Sem vidro. */
+.scrim.launch-scrim,
+.scrim.chooser-scrim {
+  background: var(--neo-veu);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.scrim .modal.launch-modal {
+  background: var(--neo-cartao);
+  background-image: none;
+  border: 0;
+  border-radius: var(--neo-r-modal);
+  box-shadow: var(--neo-elevado);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Itens da lista de modelo e esforço: raio de item de menu; em hover e ativo, afundados. */
+.launch-modal .choice-row {
+  border-radius: var(--neo-r-item-menu);
+}
+
+.launch-modal .choice-row:hover,
+.launch-modal .choice-row.active {
+  box-shadow: var(--neo-afundado);
 }
