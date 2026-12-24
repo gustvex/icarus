@@ -1,0 +1,280 @@
+/* Uso do plano do Claude: cartão da aba Claude, gráfico e anel do rodapé. Botões e menu vêm de src/ui. */
+
+.usage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.usage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.usage-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.usage-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.usage-empty {
+  margin: 0;
+  color: var(--neo-texto-2);
+  font-size: var(--ui-texto-p);
+  line-height: 1.5;
+}
+
+.usage-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.usage-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--ui-texto);
+  color: var(--neo-texto-2);
+}
+
+.usage-pct {
+  font-size: var(--ui-numero);
+  font-weight: 600;
+  color: var(--neo-texto);
+}
+
+.usage-reset {
+  text-align: right;
+  font-size: var(--ui-texto-p);
+  color: var(--neo-texto-2);
+}
+
+.usage-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--neo-r-trilho-progresso);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-afundado);
+}
+
+/* Cor da barra pela folga (ver bandOf em UsagePanel.tsx). */
+.usage-fill {
+  height: 100%;
+  border-radius: var(--neo-r-trilho-progresso);
+  transition: width 0.4s ease;
+}
+
+.usage-fill.ok {
+  background: var(--success);
+}
+
+.usage-fill.warn {
+  background: var(--warning);
+}
+
+.usage-fill.low {
+  background: var(--error);
+}
+
+.usage-fill.none {
+  background: var(--neo-desativado);
+}
+
+/* Gráfico. */
+.usage-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.usage-plot {
+  position: relative;
+}
+
+.usage-svg {
+  display: block;
+  touch-action: none;
+}
+
+.usage-svg text {
+  fill: var(--neo-texto-2);
+  font-size: var(--ui-texto-p);
+}
+
+.usage-grid {
+  stroke: var(--neo-trilho);
+  stroke-width: 1;
+}
+
+.usage-grid.dashed {
+  stroke-dasharray: 3 3;
+}
+
+/* Linhas só com traço: preencher o caminho desenhava triângulos cheios. */
+.usage-series {
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.usage-series.session {
+  stroke: var(--success);
+}
+
+.usage-series.week {
+  stroke: var(--accent);
+}
+
+.usage-dot.session {
+  fill: var(--success);
+}
+
+.usage-dot.week {
+  fill: var(--accent);
+}
+
+.usage-cursor {
+  stroke: var(--neo-texto-2);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+.usage-bar-day {
+  fill: var(--info);
+}
+
+.usage-bar-day.today {
+  fill: var(--accent);
+}
+
+.usage-svg .usage-bar-value {
+  fill: var(--neo-texto);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-svg text.today {
+  fill: var(--neo-texto);
+  font-weight: 600;
+}
+
+.usage-tip {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: var(--neo-r-balao);
+  background: var(--neo-cartao);
+  box-shadow: var(--neo-elevado);
+  color: var(--neo-texto);
+  font-size: var(--ui-texto-p);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.usage-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: var(--ui-texto-p);
+  color: var(--neo-texto-2);
+}
+
+.usage-legend span {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.usage-legend .usage-caption {
+  flex-basis: 100%;
+}
+
+.ukey {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+
+.ukey.session {
+  background: var(--success);
+}
+
+.ukey.week,
+.ukey.today {
+  background: var(--accent);
+}
+
+.ukey.past {
+  background: var(--info);
+}
+
+/* Anel no rodapé: a barra tem 24 px, por isso o botão tem 20 px (exceção às alturas da escala). */
+.usage-ring {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  margin-left: 10px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--neo-r-chip);
+  background: transparent;
+  color: var(--neo-texto);
+  font: inherit;
+  cursor: pointer;
+}
+
+.usage-ring svg {
+  display: block;
+  flex: none;
+}
+
+.usage-ring:hover,
+.usage-ring[aria-expanded="true"] {
+  box-shadow: var(--neo-afundado);
+}
+
+.usage-ring:focus-visible {
+  outline: var(--neo-foco-largura) solid var(--accent);
+}
+
+.usage-ring-track {
+  stroke: var(--neo-trilho);
+}
+
+.usage-ring-arc {
+  stroke: var(--success);
+}
+
+.usage-ring.warn .usage-ring-arc {
+  stroke: var(--warning);
+}
+
+.usage-ring.low .usage-ring-arc {
+  stroke: var(--error);
+}
+
+.usage-ring-pct {
+  font-size: var(--ui-texto-p);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

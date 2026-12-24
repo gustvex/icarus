@@ -1,0 +1,87 @@
+/* Pull requests: bloco no canto do grafo e detalhe de um PR. Componentes vêm de src/ui. */
+
+.pr-corner {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  width: min(380px, calc(100% - 20px));
+  max-height: calc(100% - 20px);
+  padding: 6px 8px 8px;
+  border-radius: var(--neo-r-menu);
+  background: var(--neo-cartao);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+.pr-corner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pr-corner-titulo {
+  margin: 0;
+  padding: 0 4px;
+  font-size: var(--ui-texto);
+  font-weight: 600;
+  color: var(--neo-texto);
+}
+
+.pr-corner-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+}
+
+/* Linhas de 28 px: é a altura que o grafo usa para calcular quantos PRs cabem. */
+.pr-corner .ui-item,
+.pr-corner .ui-item .ui-item-principal {
+  min-height: var(--ui-alt-p);
+}
+
+.pr-corner .ui-item .ui-item-principal {
+  padding: 0;
+}
+
+.pr-corner.open .pr-corner-list {
+  max-height: 60%;
+  overflow: auto;
+}
+
+.pr-corner .pr-state {
+  flex: none;
+}
+
+.pr-corner .pr-state.open {
+  color: var(--success);
+}
+
+.pr-corner .pr-state.draft {
+  color: var(--neo-texto);
+}
+
+.pr-corner .pr-state.merged {
+  color: var(--accent);
+}
+
+.pr-corner .pr-state.closed {
+  color: var(--neo-texto-2);
+}
+
+.pr-detalhe .pr-ramo {
+  font-family: ui-monospace, Menlo, monospace;
+}
+
+.pr-detalhe .detail-meta {
+  align-items: center;
+}
+
+.pr-detalhe .file-stat {
+  font-size: var(--ui-texto-p);
+}

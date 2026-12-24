@@ -1,107 +1,36 @@
-/* Painel Git da coluna direita (neomórfico monocromático). Só tokens var(--...) de neo.css e App.css. */
+/* Painel Git da coluna direita. Componentes vêm de src/ui; aqui só o desenho próprio do painel. */
 
 .gp {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 4px 2px 12px;
+  gap: 14px;
+  padding: 2px 2px 12px;
   color: var(--neo-texto);
-}
-
-/* Abas: trilho afundado com a aba ativa em relevo. */
-.gp-tabs {
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: var(--neo-r-pilula);
-  background: var(--bg-neo);
-  box-shadow: var(--neo-afundado);
-}
-.gp-tabs button {
-  flex: 1;
-  height: 32px;
-  border: 0;
-  border-radius: var(--neo-r-pilula);
-  background: transparent;
-  color: var(--neo-texto-2);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.gp-tabs button:hover {
-  color: var(--neo-texto);
-}
-.gp-tabs button.active {
-  background: var(--bg-neo);
-  color: var(--neo-texto);
-  box-shadow: var(--neo-elevado-pequeno);
-}
-.gp-tabs button:focus-visible {
-  outline: var(--neo-foco-largura) solid var(--accent);
-  outline-offset: var(--neo-foco-folga);
-}
-
-/* Cartões: relevo suave, sem borda. */
-.gp-card {
-  background: var(--bg-neo);
-  border-radius: var(--neo-r-card);
-  box-shadow: var(--neo-elevado-pequeno);
-  padding: 12px 14px;
-}
-.gp-card ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  font-size: var(--ui-texto);
 }
 
 .gp-titulo {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--neo-texto-2);
-  padding: 4px 4px 0;
-}
-.gp-titulo-linha {
-  display: flex;
-  justify-content: space-between;
-  text-transform: none;
-  letter-spacing: 0;
-}
-.gp-subtitulo {
-  font-size: 12px;
-  color: var(--neo-texto-2);
-  padding: 0 4px;
-  margin-top: -4px;
-}
-.gp-sub {
   margin: 0;
   padding: 0 4px;
-  font-size: 12px;
-  color: var(--neo-texto-2);
-}
-.gp-sub strong {
-  color: var(--neo-texto);
+  font-size: var(--ui-texto);
   font-weight: 600;
+  color: var(--neo-texto);
 }
-.gp-rodape {
-  margin: 4px 4px 0;
-  font-size: 11px;
-  color: var(--neo-desativado);
-}
-.gp-legenda-texto {
-  margin: 0;
-  font-size: 11px;
-  line-height: 1.5;
+
+/* Branch atual, estado e nome remoto, um por linha. */
+.gp-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 4px;
+  font-size: var(--ui-texto-p);
   color: var(--neo-texto-2);
 }
-.gp-aviso {
-  margin: 0;
-  padding: 12px 14px;
-  border-radius: var(--neo-r-card);
-  background: var(--bg-neo);
-  box-shadow: var(--neo-afundado);
-  font-size: 12px;
-  color: var(--neo-texto-2);
+.gp-sub-branch {
+  font-size: var(--ui-texto);
+  font-weight: 600;
+  color: var(--neo-texto);
 }
 
 /* Sinais: só verde e vermelho. */
@@ -157,11 +86,11 @@
   line-height: 1.1;
 }
 .gp-anel-centro strong {
-  font-size: 22px;
+  font-size: var(--ui-numero);
   color: var(--neo-texto);
 }
 .gp-anel-centro span {
-  font-size: 11px;
+  font-size: var(--ui-texto-p);
   color: var(--neo-texto-2);
 }
 .gp-resumo {
@@ -170,6 +99,9 @@
   flex-direction: column;
   gap: 10px;
   min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .gp-resumo li {
   display: flex;
@@ -179,7 +111,8 @@
 .gp-resumo li > div {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  gap: 6px;
+  font-size: var(--ui-texto-p);
   color: var(--neo-texto-2);
 }
 .gp-resumo b {
@@ -187,54 +120,25 @@
   font-weight: 600;
 }
 
-/* Lista de arquivos e selos M, A, D. */
-.gp-lista ul li,
-.gp-branches li,
-.gp-legenda li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--neo-trilho);
+/* Cartões que só guardam listas: menos espaço interno, as linhas já têm o seu. */
+.ui-cartao.gp-lista {
+  padding: 6px 4px;
 }
-.gp-lista ul li:last-child,
-.gp-branches li:last-child,
-.gp-legenda li:last-child {
-  border-bottom: 0;
-}
-.gp-linha-texto {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
-}
-.gp-nome-arq {
-  font-size: 13px;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.gp-pasta {
-  font-size: 11px;
-  color: var(--neo-texto-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+
+/* Selos M, A, D. */
 .gp-selo {
-  flex: 0 0 22px;
-  height: 22px;
+  flex: 0 0 var(--ui-alt-p);
+  width: var(--ui-alt-p);
+  height: var(--ui-alt-p);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: var(--neo-r-chip-letra);
   background: var(--bg-neo);
   box-shadow: var(--neo-elevado-pequeno);
-  font-size: 11px;
+  font-size: var(--ui-texto-p);
   font-weight: 700;
-  color: var(--text);
+  color: var(--neo-texto);
 }
 .gp-selo-a {
   color: var(--success);
@@ -243,98 +147,17 @@
   color: var(--error);
 }
 
-/* Commit: campo afundado e botão em relevo, desligado. */
 .gp-commit {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   padding: 0 2px;
 }
-.gp-commit textarea {
-  width: 100%;
-  box-sizing: border-box;
-  resize: vertical;
-  border: 0;
-  border-radius: var(--neo-r-campo);
-  background: var(--bg-neo);
-  box-shadow: var(--neo-afundado);
-  color: var(--neo-texto);
-  padding: 8px 10px;
-  font: inherit;
-  font-size: 12px;
-}
-.gp-commit button {
-  height: var(--neo-h-campo);
-  border: 0;
-  border-radius: var(--neo-r-campo);
-  background: var(--bg-neo);
-  box-shadow: var(--neo-elevado-pequeno);
-  color: var(--neo-desativado);
-  font: inherit;
-  font-size: 12px;
-  cursor: not-allowed;
-}
-.gp-commit p {
-  margin: 0;
+
+.ui-botao.gp-cabecalho {
+  justify-content: flex-start;
 }
 
-/* Branches. */
-.gp-cabecalho {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: var(--neo-texto-2);
-  font: inherit;
-  font-size: 12px;
-  padding: 4px;
-  text-align: left;
-  cursor: pointer;
-}
-.gp-cabecalho:hover {
-  color: var(--neo-texto);
-}
-.gp-cabecalho b {
-  margin-left: auto;
-  font-weight: 500;
-  color: var(--neo-desativado);
-}
-.gp-cabecalho:focus-visible {
-  outline: var(--neo-foco-largura) solid var(--accent);
-  outline-offset: var(--neo-foco-folga);
-  border-radius: var(--neo-r-campo);
-}
-.gp-branch.atual {
-  color: var(--text);
-}
-.gp-branch-nome {
-  flex: 1;
-  min-width: 0;
-  font-size: 13px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text);
-}
-.gp-pilula {
-  flex: 0 0 auto;
-  padding: 1px 8px;
-  border-radius: var(--neo-r-chip);
-  background: var(--bg-neo);
-  box-shadow: var(--neo-afundado);
-  font-size: 10px;
-  color: var(--neo-texto);
-}
-.gp-setas {
-  flex: 0 0 auto;
-  min-width: 34px;
-  font-size: 11px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  color: var(--neo-texto-2);
-}
 .gp-bolinha {
   flex: 0 0 10px;
   width: 10px;
@@ -344,7 +167,7 @@
 }
 
 /* Histórico: grafo à esquerda, texto à direita. */
-.gp-historico {
+.ui-cartao.gp-historico {
   padding: 10px 0;
 }
 .gp-historico-corpo {
@@ -359,7 +182,7 @@
 .gp-commits {
   list-style: none;
   margin: 0;
-  padding: 0 12px 0 4px;
+  padding: 0 10px 0 4px;
   min-width: 0;
   flex: 1;
 }
@@ -371,27 +194,12 @@
   min-width: 0;
 }
 .gp-msg {
-  font-size: 13px;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--ui-texto);
+  color: var(--neo-texto);
 }
 .gp-meta {
-  font-size: 11px;
+  font-size: var(--ui-texto-p);
   color: var(--neo-texto-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.gp-mono {
-  font-family: var(--mono, ui-monospace, monospace);
-  font-size: 12px;
-  color: var(--text);
-}
-.gp-legenda li.principal .gp-mono {
-  color: var(--text);
-  font-weight: 600;
 }
 
 /* Diff. */
@@ -402,42 +210,60 @@
 }
 .gp-cabeca {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  font-size: 11px;
+  gap: 4px 8px;
+  font-size: var(--ui-texto-p);
   color: var(--neo-texto-2);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 .gp-numeros {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 12px;
+  gap: 4px 12px;
 }
 .gp-numeros strong {
-  font-size: 22px;
+  font-size: var(--ui-numero);
   font-weight: 700;
 }
 .gp-numeros span {
-  font-size: 12px;
+  font-size: var(--ui-texto-p);
   color: var(--neo-texto-2);
 }
-.gp-diff-item {
-  flex-wrap: wrap;
+.gp-diffs {
+  margin: 0;
+  padding: 0 8px;
+  list-style: none;
 }
-.gp-diff-item .gp-linha-texto {
-  flex: 1 1 60%;
+.gp-diff-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 0;
+}
+.gp-diff-texto {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.gp-linha-texto {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+.gp-nome-arq {
+  font-size: var(--ui-texto);
+}
+.gp-pasta {
+  font-size: var(--ui-texto-p);
+  color: var(--neo-texto-2);
 }
 .gp-contagem {
   flex: 0 0 auto;
-  font-size: 12px;
+  font-size: var(--ui-texto-p);
   font-variant-numeric: tabular-nums;
 }
 .gp-diff-item .gp-barra {
   flex: 0 0 100%;
-}
-
-/* Foco pelo teclado nas linhas clicáveis. */
-.gp button:focus-visible {
-  outline: var(--neo-foco-largura) solid var(--accent);
-  outline-offset: var(--neo-foco-folga);
 }

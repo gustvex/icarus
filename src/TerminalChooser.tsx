@@ -3,6 +3,8 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { PRESETS } from "./claudeOptions";
 import { currentTheme, terminalTheme } from "./themes";
+import { Modal } from "./ui";
+import "./Terminais.css";
 
 // Seletor do "+" (modo "perguntas no terminal"): uma lista com 4 opções.
 // Setas ↑ ↓ movem a linha destacada, Enter abre, Esc cancela.
@@ -28,13 +30,17 @@ export function TerminalChooser({ onDone, onCancel }: Props) {
     const host = hostRef.current;
     if (!host) return;
 
-    // Fundo sólido do seletor (mesma variável dos modais). O xterm precisa de um valor literal, então lê a variável.
-    const solido = getComputedStyle(host).getPropertyValue("--modal-solid").trim() || "#2a2c33";
+    // Mesmo fundo do modal. O xterm precisa de um valor literal, então lê a variável do tema.
+    const tema = terminalTheme(currentTheme().colors);
+    const solido = getComputedStyle(host).getPropertyValue("--neo-cartao").trim() || tema.background;
     const term = new Terminal({
       cursorBlink: false,
       fontFamily: 'ui-monospace, Menlo, "SF Mono", monospace',
       fontSize: 13,
-      theme: { ...terminalTheme(currentTheme().colors), background: solido, cursorAccent: solido },
+      // Tamanho do conteúdo: a lista tem poucas linhas curtas.
+      cols: 60,
+      rows: 8,
+      theme: { ...tema, background: solido, cursorAccent: solido },
     });
     term.open(host);
     term.focus();
@@ -85,16 +91,8 @@ export function TerminalChooser({ onDone, onCancel }: Props) {
   }, []);
 
   return (
-    <div className="scrim chooser-scrim" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <div className="chooser">
-        <div className="chooser-head">
-          <span className="muted small">Novo terminal · escolha com as setas</span>
-          <button className="pill-close" onClick={onCancel} aria-label="Cancelar">
-            ×
-          </button>
-        </div>
-        <div className="chooser-term" ref={hostRef} />
-      </div>
-    </div>
+    <Modal aberto titulo="Novo terminal" onFechar={onCancel} largura="g">
+      <div className="chooser-term" ref={hostRef} />
+    </Modal>
   );
 }

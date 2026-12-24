@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { DesignIcon } from "./DesignIcon";
+import { Botao, BotaoIcone, Chip, Dica, ItemLista, Lista, TextoCortavel } from "./ui";
+import "./PrPanel.css";
 
 // Pull requests abertos (via GitHub CLI) e o painel de detalhes do PR escolhido.
 // O bloco de PRs fica no canto superior direito do gráfico; os detalhes abrem em painel flutuante.
@@ -54,7 +56,7 @@ export function PrCorner({
   error: string | null;
   loading: boolean;
   selected: number | null;
-  onSelect: (pr: Pr, el: HTMLElement) => void;
+  onSelect: (pr: Pr) => void;
   onRefresh: () => void;
   capacity: number;
   open: boolean;
@@ -69,56 +71,46 @@ export function PrCorner({
 
   return (
     <section className={`pr-corner${open ? " open" : ""}`} aria-label="Pull requests">
-      <div className="pr-corner-head">
-        <span className="section-title">Pull requests{prs ? ` · ${list.length}` : ""}</span>
-        <button
-          type="button"
-          className="pr-refresh"
+      <header className="pr-corner-head">
+        <h3 className="pr-corner-titulo">Pull requests{prs ? ` · ${list.length}` : ""}</h3>
+        <BotaoIcone
+          tamanho="p"
+          rotulo={loading ? "Atualizando PRs" : "Atualizar PRs"}
+          icone={<DesignIcon name="atualizar" size={14} />}
+          desativado={loading}
           onClick={onRefresh}
-          disabled={loading}
-          title="Atualizar PRs"
-          aria-label="Atualizar PRs"
-        >
-          {loading ? "…" : "↻"}
-        </button>
-      </div>
+        />
+      </header>
 
       {error && (
-        <p className="error small" title={error}>
-          PRs indisponíveis. Verifique o GitHub CLI (gh).
-        </p>
+        <Dica texto={error} focavel bloco>
+          <p className="ui-nota ui-nota-erro">PRs indisponíveis. Confira o GitHub CLI (gh).</p>
+        </Dica>
       )}
-      {!error && prs && list.length === 0 && <p className="muted small">Nenhum PR aberto.</p>}
+      {!error && prs && list.length === 0 && <p className="ui-nota">Nenhum PR aberto.</p>}
 
-      <div className="pr-corner-list">
+      <Lista className="pr-corner-list">
         {shown.map((pr) => (
-          <button
+          <ItemLista
             key={pr.number}
-            type="button"
-            className={`pr-chip${selected === pr.number ? " picked" : ""}`}
-            onClick={(e) => onSelect(pr, e.currentTarget)}
-            title={`${pr.title} (${PR_ESTADO[prEstado(pr)].texto.toLowerCase()}) · ${pr.headRefName} → ${pr.baseRefName}`}
-          >
-            <DesignIcon
-              name={PR_ESTADO[prEstado(pr)].icone}
-              size={16}
-              className={`pr-state ${prEstado(pr)}`}
-            />
-            <span className="pr-chip-num">#{pr.number}</span>
-            <span className="pr-chip-title">{pr.title}</span>
-          </button>
+            titulo={`#${pr.number} ${pr.title}`}
+            textoCompleto={`#${pr.number} ${pr.title} (${PR_ESTADO[prEstado(pr)].texto.toLowerCase()})\n${pr.headRefName} → ${pr.baseRefName}`}
+            inicio={<DesignIcon name={PR_ESTADO[prEstado(pr)].icone} size={16} className={`pr-state ${prEstado(pr)}`} />}
+            selecionado={selected === pr.number}
+            onClick={() => onSelect(pr)}
+          />
         ))}
-        {hidden > 0 && (
-          <button type="button" className="pr-more" onClick={onToggle}>
-            +{hidden}
-          </button>
-        )}
-        {open && list.length > capacity && (
-          <button type="button" className="pr-more" onClick={onToggle}>
-            Recolher
-          </button>
-        )}
-      </div>
+      </Lista>
+      {hidden > 0 && (
+        <Botao variante="fantasma" tamanho="p" onClick={onToggle}>
+          +{hidden}
+        </Botao>
+      )}
+      {open && list.length > capacity && (
+        <Botao variante="fantasma" tamanho="p" onClick={onToggle}>
+          Recolher
+        </Botao>
+      )}
     </section>
   );
 }
@@ -144,43 +136,65 @@ export function PrDetails({ pr }: { pr: Pr }) {
     };
   }, [pr.number]);
 
+  const estado = prEstado(pr);
+
   return (
-    <div className="detail-body">
-      <div className="detail-title">
-        #{pr.number} {pr.title}
-      </div>
+    <div className="detail-body pr-detalhe">
+      <TextoCortavel texto={`#${pr.number} ${pr.title}`} className="detail-title" />
       <dl className="detail-meta">
         <dt>Autor</dt>
-        <dd>{pr.author?.login ?? "desconhecido"}</dd>
+        <dd>
+          <TextoCortavel texto={pr.author?.login ?? "desconhecido"} />
+        </dd>
         <dt>Origem</dt>
         <dd>
-          <code>{pr.headRefName}</code>
+          <TextoCortavel texto={pr.headRefName} className="pr-ramo" />
         </dd>
         <dt>Destino</dt>
         <dd>
-          <code>{pr.baseRefName}</code>
+          <TextoCortavel texto={pr.baseRefName} className="pr-ramo" />
         </dd>
         <dt>Estado</dt>
-        <dd>{PR_ESTADO[prEstado(pr)].texto}</dd>
+        <dd>
+          <Chip
+            texto={PR_ESTADO[estado].texto}
+            tom={estado === "open" ? "sucesso" : estado === "merged" ? "destaque" : "neutro"}
+            icone={<DesignIcon name={PR_ESTADO[estado].icone} size={14} />}
+          />
+        </dd>
       </dl>
-      <button onClick={() => openUrl(pr.url)}>Abrir no GitHub</button>
+      <Botao bloco icone={<DesignIcon name="abrir-externo" size={14} />} onClick={() => openUrl(pr.url)}>
+        Abrir no GitHub
+      </Botao>
 
-      <div className="section-title">Arquivos alterados{files ? ` · ${files.length}` : ""}</div>
-      {error && <p className="error small">Não consegui ler os arquivos: {error}</p>}
-      {!error && files === null && <p className="muted small">Carregando…</p>}
-      {files?.length === 0 && <p className="muted small">Nenhum arquivo listado.</p>}
-      <ul className="file-list">
-        {files?.map((f) => (
-          <li key={f.path}>
-            <span className="file-path">{f.path}</span>
-            {typeof f.additions === "number" && typeof f.deletions === "number" && (
-              <span className="file-stat">
-                <span className="add">+{f.additions}</span> <span className="del">−{f.deletions}</span>
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
+      <h3 className="pr-corner-titulo">Arquivos alterados{files ? ` · ${files.length}` : ""}</h3>
+      {error && (
+        <Dica texto={error} focavel bloco>
+          <p className="ui-nota ui-nota-erro">Não consegui ler os arquivos.</p>
+        </Dica>
+      )}
+      {!error && files === null && <p className="ui-nota">Carregando…</p>}
+      {files?.length === 0 && <p className="ui-nota">Nenhum arquivo listado.</p>}
+      <Lista>
+        {files?.map((f) => {
+          const corte = f.path.lastIndexOf("/");
+          return (
+            <ItemLista
+              key={f.path}
+              titulo={f.path.slice(corte + 1)}
+              sub={corte >= 0 ? f.path.slice(0, corte) : undefined}
+              textoCompleto={f.path}
+              fim={
+                typeof f.additions === "number" && typeof f.deletions === "number" ? (
+                  <span className="file-stat">
+                    <span className="add">+{f.additions}</span> <span className="del">−{f.deletions}</span>
+                  </span>
+                ) : undefined
+              }
+            />
+          );
+        })}
+      </Lista>
     </div>
   );
 }

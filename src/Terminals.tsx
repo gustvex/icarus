@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -16,6 +16,8 @@ import {
   sessionName,
 } from "./claudeOptions";
 import { ModelPicker } from "./ModelPicker";
+import { DesignIcon } from "./DesignIcon";
+import { Botao, BotaoIcone, Chip, Dica, ItemLista, Lista, Modal } from "./ui";
 import { Mascote, type Estado, type Forma } from "./Mascote";
 import "./Terminais.css";
 
@@ -187,7 +189,7 @@ const ROTULO_ESTADO: Record<Estado, string> = {
   erro: "Erro",
 };
 
-/** Cores da borda esquerda dos cartões dos filhos, em ordem. */
+/** Cores da bolinha dos cartões dos filhos, em ordem. */
 const CORES_FILHOS = ["var(--info)", "var(--success)", "var(--accent)", "var(--text-2)"];
 
 const nomeDe = (s: TermInfo) => (s.papel === "orquestrador" ? "orquestrador" : sessionName(s.model));
@@ -197,17 +199,18 @@ function TerminalVazio({ onOrquestrador, onSimples }: { onOrquestrador: () => vo
   return (
     <div className="term-vazio">
       <Mascote forma="quadrado-grafite" tamanho={96} />
-      <h2>Nenhum terminal aberto</h2>
-      <p className="muted small">
-        O orquestrador divide a tarefa e abre os terminais filhos aqui embaixo.
-        <br />
-        Você acompanha cada um pelas abas e pelo editor ao lado.
+      <h2 className="ui-titulo">Nenhum terminal aberto</h2>
+      <p>
+        O orquestrador divide a tarefa e abre os terminais filhos aqui embaixo. Você acompanha cada um pelas abas e
+        pelo editor ao lado.
       </p>
       <div className="term-vazio-acoes">
-        <button className="term-vazio-principal" onClick={onOrquestrador}>
+        <Botao variante="primario" tamanho="g" className="term-vazio-principal" onClick={onOrquestrador}>
           Abrir orquestrador
-        </button>
-        <button onClick={onSimples}>Terminal simples</button>
+        </Botao>
+        <Botao tamanho="g" onClick={onSimples}>
+          Terminal simples
+        </Botao>
       </div>
     </div>
   );
@@ -232,7 +235,11 @@ function CabecalhoPainel({
     <>
       <Mascote forma={s.forma} tamanho={24} estado={estado} />
       <span className={`estado-dot ${estado}`} aria-hidden="true" />
-      <span className="term-pane-title">{name}</span>
+      <span className="term-pane-nome">
+        <Dica texto={name} soCortado focavel bloco>
+          <span className="term-pane-title ui-corte">{name}</span>
+        </Dica>
+      </span>
       {!isShell(s.model) && (
         <ModelPicker
           key={s.id}
@@ -242,17 +249,122 @@ function CabecalhoPainel({
           onEffort={(effort) => onChangeEffort(s.id, effort)}
         />
       )}
-      <button
-        className="pill-close"
-        aria-label={`Fechar ${name}`}
+      <BotaoIcone
+        tamanho="p"
+        rotulo={`Fechar ${name}`}
+        icone={<DesignIcon name="fechar" size={14} />}
         onClick={(e) => {
           e.stopPropagation();
           onClose(s.id);
         }}
-      >
-        ×
-      </button>
+      />
     </>
+  );
+}
+
+/**
+ * Abas dos terminais, na linguagem do menu principal (pílula de 40 px, ativa afundada).
+ * Os nomes nunca cortam: sem espaço, as abas paradas ficam só com o mascote (nome na Dica).
+ */
+function AbasTerminais({
+  abas,
+  visivelId,
+  estados,
+  onEscolher,
+  onClose,
+}: {
+  abas: TermInfo[];
+  visivelId: string | null;
+  estados: Record<string, Estado>;
+  onEscolher: (id: string) => void;
+  onClose: (id: string) => void;
+}) {
+  const caixa = useRef<HTMLDivElement>(null);
+  const regua = useRef<HTMLDivElement>(null);
+  const lista = useRef<HTMLDivElement>(null);
+  const [compacta, setCompacta] = useState(false);
+  const chave = abas.map(nomeDe).join("|");
+
+  // A régua invisível tem as abas completas: diz se os nomes cabem sem depender do que está na tela.
+  useLayoutEffect(() => {
+    const el = caixa.current;
+    if (!el) return;
+    const medir = () => {
+      if (el.clientWidth > 0) setCompacta((regua.current?.offsetWidth ?? 0) > el.clientWidth);
+    };
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(el);
+    return () => observador.disconnect();
+  }, [chave]);
+
+  // Com muitas abas a pílula rola; a ativa fica sempre à vista.
+  useEffect(() => {
+    lista.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [visivelId, compacta]);
+
+  const teclas = (e: ReactKeyboardEvent) => {
+    if (!(e.target as HTMLElement).matches('[role="tab"]')) return;
+    const atual = abas.findIndex((s) => s.id === visivelId);
+    let proximo: number;
+    if (e.key === "ArrowRight") proximo = (atual + 1) % abas.length;
+    else if (e.key === "ArrowLeft") proximo = (atual - 1 + abas.length) % abas.length;
+    else if (e.key === "Home") proximo = 0;
+    else if (e.key === "End") proximo = abas.length - 1;
+    else return;
+    e.preventDefault();
+    onEscolher(abas[proximo].id);
+    lista.current?.querySelectorAll<HTMLElement>('[role="tab"]')[proximo]?.focus();
+  };
+
+  return (
+    <div ref={caixa} className="term-abas-caixa">
+      <div className="term-abas-reguas" aria-hidden="true">
+        <div ref={regua} className="term-abas term-abas-regua">
+          {abas.map((s) => (
+            <span key={s.id} className="term-aba">
+              <span className="term-aba-nome">
+                <Mascote forma={s.forma} tamanho={20} variante="aba" />
+                <span>{nomeDe(s)}</span>
+              </span>
+              <span className="term-aba-fechar" />
+            </span>
+          ))}
+        </div>
+      </div>
+      {abas.length > 0 && (
+        <div ref={lista} className="term-abas" role="tablist" aria-label="Terminais" onKeyDown={teclas}>
+          {abas.map((s) => {
+            const name = nomeDe(s);
+            const ativa = s.id === visivelId;
+            const soIcone = compacta && !ativa;
+            return (
+              <span key={s.id} role="presentation" className={`term-aba${ativa ? " ativa" : ""}`}>
+                <Dica texto={soIcone ? name : ""}>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={ativa}
+                    aria-label={name}
+                    tabIndex={ativa ? 0 : -1}
+                    className="term-aba-nome"
+                    onClick={() => onEscolher(s.id)}
+                  >
+                    <Mascote forma={s.forma} tamanho={20} variante="aba" estado={estados[s.id] ?? "parado"} />
+                    {!soIcone && <span>{name}</span>}
+                  </button>
+                </Dica>
+                {!soIcone && (
+                  <button type="button" className="term-aba-fechar" aria-label={`Fechar ${name}`} onClick={() => onClose(s.id)}>
+                    <DesignIcon name="fechar" size={12} />
+                  </button>
+                )}
+              </span>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -291,38 +403,14 @@ export function TerminalSurface({
   return (
     <div className="term-surface">
       <div className="term-bar">
-        <div className="term-pills" role="tablist">
-          {abas.map((s) => {
-            const name = nomeDe(s);
-            const estado = vida.estados[s.id] ?? "parado";
-            const ativa = s.id === visivelId;
-            return (
-              <div
-                key={s.id}
-                role="tab"
-                aria-selected={ativa}
-                className={`term-pill ${ativa ? "active" : ""} ${s.papel ? "orquestrador" : ""}`}
-                onClick={() => escolher(s.id)}
-              >
-                <Mascote forma={s.forma} tamanho={20} variante="aba" estado={estado} />
-                <span className="term-pill-nome">{name}</span>
-                <button
-                  className="pill-close"
-                  aria-label={`Fechar ${name}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onClose(s.id);
-                  }}
-                >
-                  ×
-                </button>
-              </div>
-            );
-          })}
-          <button className="pill-add" onClick={onAdd} aria-label="Novo terminal" title="Novo terminal">
-            +
-          </button>
-        </div>
+        <AbasTerminais
+          abas={abas}
+          visivelId={visivelId}
+          estados={vida.estados}
+          onEscolher={escolher}
+          onClose={onClose}
+        />
+        <BotaoIcone rotulo="Novo terminal" icone={<span className="term-mais">+</span>} onClick={onAdd} />
       </div>
       <div className="term-body">
         {sessions.length === 0 && (
@@ -362,7 +450,7 @@ export function TerminalSurface({
             <div className="orq-filhos">
               <div className="orq-filhos-cab">
                 <span className="orq-filhos-titulo">Terminais filhos · {filhos.length}</span>
-                <span className="muted small">Clique num cartão para trazê-lo ao centro</span>
+                <span className="ui-nota">Clique num cartão para trazê-lo ao centro</span>
               </div>
               <div className="orq-cartoes">
                 {filhos.map((s, i) => {
@@ -374,7 +462,6 @@ export function TerminalSurface({
                       role="button"
                       tabIndex={0}
                       className="orq-cartao"
-                      style={{ borderLeftColor: CORES_FILHOS[i % CORES_FILHOS.length] }}
                       onClick={() => escolher(s.id)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
@@ -386,16 +473,20 @@ export function TerminalSurface({
                       <Mascote forma={s.forma} tamanho={24} estado={estado} />
                       <div className="orq-cartao-corpo">
                         <div className="orq-cartao-topo">
+                          <span className="orq-cartao-cor" style={{ background: CORES_FILHOS[i % CORES_FILHOS.length] }} aria-hidden="true" />
                           <span className="orq-cartao-nome">{nomeDe(s)}</span>
-                          <span className={`estado-chip ${estado}`}>{ROTULO_ESTADO[estado]}</span>
+                          <Chip
+                            texto={ROTULO_ESTADO[estado]}
+                            tom={estado === "erro" ? "erro" : estado === "parado" ? "neutro" : "sucesso"}
+                          />
                         </div>
-                        <div className="orq-cartao-modelo muted small">
+                        <div className="orq-cartao-modelo">
                           {isShell(s.model) ? "Sem modelo" : effortName(s.effort)}
                         </div>
-                        <div className="orq-ultima" title={linha}>
-                          {linha || "Sem saída ainda"}
-                        </div>
-                        <div className="orq-cartao-rodape muted small">
+                        <Dica texto={linha} soCortado bloco>
+                          <span className="orq-ultima ui-corte">{linha || "Sem saída ainda"}</span>
+                        </Dica>
+                        <div className="orq-cartao-rodape">
                           <span>{vida.tempos[s.id] ?? "sem saída"}</span>
                           <span>Arquivo: não detectado</span>
                         </div>
@@ -417,28 +508,23 @@ type ListProps<T extends { id: string; name: string }> = {
   items: T[];
   index: number;
   defaultId?: string;
-  onHover: (i: number) => void;
   onPick: (i: number) => void;
 };
 
 /** Lista de opções com a linha atual destacada. Teclado é tratado pelo dono do componente. */
-function ChoiceList<T extends { id: string; name: string }>({ items, index, defaultId, onHover, onPick }: ListProps<T>) {
+function ChoiceList<T extends { id: string; name: string }>({ items, index, defaultId, onPick }: ListProps<T>) {
   return (
-    <div className="choice-list" role="listbox">
+    <Lista className="choice-list">
       {items.map((it, i) => (
-        <button
+        <ItemLista
           key={it.id}
-          role="option"
-          aria-selected={i === index}
-          className={`choice-row ${i === index ? "active" : ""}`}
-          onMouseEnter={() => onHover(i)}
+          titulo={it.name}
+          fim={it.id === defaultId ? "predefinido" : undefined}
+          selecionado={i === index}
           onClick={() => onPick(i)}
-        >
-          <span className="choice-row-name">{it.name}</span>
-          {it.id === defaultId && <span className="model-tag">predefinido</span>}
-        </button>
+        />
       ))}
-    </div>
+    </Lista>
   );
 }
 
@@ -470,16 +556,14 @@ export function TerminalLauncher({ onCancel, onConfirm }: LauncherProps) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onCancel();
-      } else if (e.key === "ArrowDown") {
+      // Esc é do Modal. Enter num botão focado é o clique normal dele.
+      if (e.key === "ArrowDown") {
         e.preventDefault();
         setIndex((i) => (i + 1) % items.length);
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
         setIndex((i) => (i - 1 + items.length) % items.length);
-      } else if (e.key === "Enter") {
+      } else if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
         pick(index);
       }
@@ -488,41 +572,31 @@ export function TerminalLauncher({ onCancel, onConfirm }: LauncherProps) {
     return () => window.removeEventListener("keydown", onKey);
     // pick depende de step/model; a lista de dependências cobre o estado usado.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onCancel, step, index, model]);
+  }, [step, index, model]);
 
   return (
-    <div
-      className="scrim launch-scrim"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onCancel();
-      }}
+    <Modal
+      aberto
+      titulo="Novo terminal com Claude Code"
+      onFechar={onCancel}
+      rodape={
+        <>
+          <span className="ui-nota launch-teclas">↑ ↓ escolhem · Enter confirma · Esc cancela</span>
+          <Botao onClick={onCancel}>Cancelar</Botao>
+        </>
+      }
     >
-      <div className="modal glass launch-modal" role="dialog" aria-modal="true" aria-labelledby="launch-title">
-        <div>
-          <h2 id="launch-title">Novo terminal com Claude Code</h2>
-          <p className="muted small">
-            {step === 0 ? "Escolha o modelo." : `Escolha o esforço para ${modelName(model)}.`}
-          </p>
-        </div>
-
-        <section className="modal-section">
-          <div className="step-label">
-            <span>{step + 1}</span> {step === 0 ? "Modelo" : "Esforço"}
-          </div>
-          <ChoiceList
-            items={step === 0 ? MODELS : EFFORTS}
-            index={index}
-            defaultId={step === 0 ? DEFAULT_MODEL : undefined}
-            onHover={setIndex}
-            onPick={pick}
-          />
-        </section>
-
-        <footer className="modal-foot">
-          <span className="muted small">↑ ↓ escolhem · Enter confirma · Esc cancela</span>
-          <button onClick={onCancel}>Cancelar</button>
-        </footer>
+      <div className="launch-corpo">
+        <p className="ui-nota">
+          {step === 0 ? "1 de 2 · Escolha o modelo." : `2 de 2 · Escolha o esforço para ${modelName(model)}.`}
+        </p>
+        <ChoiceList
+          items={items}
+          index={index}
+          defaultId={step === 0 ? DEFAULT_MODEL : undefined}
+          onPick={pick}
+        />
       </div>
-    </div>
+    </Modal>
   );
 }

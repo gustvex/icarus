@@ -1,14 +1,16 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { Ico } from "./Icons";
+import { BotaoIcone, Cartao, Dica, MenuSegmentado, Popover, type ItemMenu } from "./ui";
+import "./UsagePanel.css";
 
 type RateWindow = { used_percentage?: number; resets_at?: number | string };
 /** Só os limites de uso são lidos; conta e outros dados do arquivo não aparecem na tela. */
@@ -25,19 +27,22 @@ const POLL_MS = 30000;
 /** Acima desse intervalo sem amostras a linha é interrompida (o Claude não estava em uso). */
 const GAP_SECS = 2 * 3600;
 const RANGE_SECS: Record<Range, number> = { dia: 24 * 3600, semana: 7 * 24 * 3600 };
-const RANGE_LABEL: Record<Range, string> = { dia: "24 h", semana: "7 dias" };
+const RANGES: ItemMenu<Range>[] = [
+  { id: "dia", rotulo: "24 h" },
+  { id: "semana", rotulo: "7 dias" },
+];
 
-// Geometria do gráfico (unidades do viewBox).
-const W = 300;
-const H = 150;
-const PL = 34;
-const PR = 10;
-const PT = 14;
-const PB = 22;
-const PLOT_W = W - PL - PR;
+// Geometria do gráfico em pixels reais (a largura é medida), para o texto ficar sempre em 12 px.
+const H = 160;
+const PL = 36;
+const PR = 4;
+const PT = 18;
+const PB = 24;
 const PLOT_H = H - PT - PB;
 const DAYS = 7;
 const BAR_W = 24;
+/** Largura do gráfico antes da primeira medida. */
+const W_INICIAL = 240;
 
 function useClaudeUsage() {
   const [usage, setUsage] = useState<ClaudeUsage | null>(null);
@@ -214,33 +219,40 @@ function UsageRow({
 }
 
 /** Barras dos últimos 7 dias; hoje fica em destaque. */
-function WeekBars({ days }: { days: DayBar[] }) {
-  const slot = PLOT_W / DAYS;
+function WeekBars({ days, largura: W }: { days: DayBar[]; largura: number }) {
+  // Em colunas estreitas saem o eixo e o "%" (a legenda diz a unidade), para dias e números não se encostarem.
+  const estreito = (W - PL - PR) / DAYS < 34;
+  const esq = estreito ? 0 : PL;
+  const slot = (W - esq - PR) / DAYS;
+  const barra = Math.min(BAR_W, slot - 6);
+  const unidade = estreito ? "" : "%";
   const base = PT + PLOT_H;
   const yOfPct = (v: number) => PT + (1 - v / 100) * PLOT_H;
   return (
     <div className="usage-plot">
-      <svg viewBox={`0 0 ${W} ${H}`} className="usage-svg" role="img" aria-label="Uso da semana por dia">
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="usage-svg" role="img" aria-label="Uso da semana por dia">
         {[100, 50].map((v) => (
           <g key={v}>
-            <line className="usage-grid dashed" x1={PL} x2={W - PR} y1={yOfPct(v)} y2={yOfPct(v)} />
-            <text x={PL - 6} y={yOfPct(v) + 3} textAnchor="end">
-              {v}%
-            </text>
+            <line className="usage-grid dashed" x1={esq} x2={W - PR} y1={yOfPct(v)} y2={yOfPct(v)} />
+            {!estreito && (
+              <text x={esq - 6} y={yOfPct(v) + 3} textAnchor="end">
+                {v}%
+              </text>
+            )}
           </g>
         ))}
-        <line className="usage-grid" x1={PL} x2={W - PR} y1={base} y2={base} />
+        <line className="usage-grid" x1={esq} x2={W - PR} y1={base} y2={base} />
         {days.map((d, i) => {
-          const cx = PL + slot * i + slot / 2;
+          const cx = esq + slot * i + slot / 2;
           const h = d.remaining === null ? 0 : (d.remaining / 100) * PLOT_H;
           return (
             <g key={d.t}>
               {h > 0 && (
                 <rect
                   className={`usage-bar-day${d.isToday ? " today" : ""}`}
-                  x={cx - BAR_W / 2}
+                  x={cx - barra / 2}
                   y={base - h}
-                  width={BAR_W}
+                  width={barra}
                   height={h}
                   rx={3}
                 />
@@ -251,7 +263,7 @@ function WeekBars({ days }: { days: DayBar[] }) {
                 y={h > 0 ? base - h - 5 : base - 5}
                 textAnchor="middle"
               >
-                {d.remaining === null ? "—" : `${d.remaining}%`}
+                {d.remaining === null ? "—" : `${d.remaining}${unidade}`}
               </text>
               <text className={d.isToday ? "today" : undefined} x={cx} y={H - 6} textAnchor="middle">
                 {d.label}
@@ -268,6 +280,23 @@ function UsageChart() {
   const [samples, setSamples] = useState<Sample[] | null>(null);
   const [range, setRange] = useState<Range>("dia");
   const [hover, setHover] = useState<number | null>(null);
+  const caixa = useRef<HTMLDivElement>(null);
+  const [largura, setLargura] = useState(W_INICIAL);
+
+  useLayoutEffect(() => {
+    const el = caixa.current;
+    if (!el) return;
+    const medir = () => {
+      if (el.clientWidth > 0) setLargura(el.clientWidth);
+    };
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(el);
+    return () => observador.disconnect();
+  }, []);
+
+  const W = largura;
+  const PLOT_W = W - PL - PR;
 
   useEffect(() => {
     let alive = true;
@@ -326,27 +355,15 @@ function UsageChart() {
     setHover(best);
   };
 
-  const ticks = [0, 1, 2, 3, 4].map((i) => start + (i * RANGE_SECS[range]) / 4);
+  const ticks = (W < 300 ? [0, 2, 4] : [0, 1, 2, 3, 4]).map((i) => start + (i * RANGE_SECS[range]) / 4);
   const hs = hover !== null ? visible[hover] ?? null : null;
   const hx = hs ? xOf(hs.t) : 0;
   const days = useMemo(() => dayBars(samples ?? []), [samples]);
   const hasWeek = days.some((d) => d.remaining !== null);
 
   return (
-    <div className="usage-chart">
-      <div className="usage-range-row">
-        {(["dia", "semana"] as Range[]).map((r) => (
-          <button
-            key={r}
-            type="button"
-            className={`usage-range${range === r ? " on" : ""}`}
-            aria-pressed={range === r}
-            onClick={() => changeRange(r)}
-          >
-            {RANGE_LABEL[r]}
-          </button>
-        ))}
-      </div>
+    <div ref={caixa} className="usage-chart">
+      <MenuSegmentado rotulo="Período" itens={RANGES} valor={range} onMudar={changeRange} esticar />
 
       {samples === null && <p className="usage-empty">Carregando histórico…</p>}
       {samples !== null && samples.length === 0 && <p className="usage-empty">{NO_DATA}</p>}
@@ -358,11 +375,13 @@ function UsageChart() {
           </p>
         )}
 
-      {range === "semana" && hasWeek && <WeekBars days={days} />}
+      {range === "semana" && hasWeek && <WeekBars days={days} largura={W} />}
 
       {range === "dia" && visible.length > 0 && (
         <div className="usage-plot">
           <svg
+            width={W}
+            height={H}
             viewBox={`0 0 ${W} ${H}`}
             className="usage-svg"
             role="img"
@@ -401,7 +420,7 @@ function UsageChart() {
           {hs && (
             <div
               className="usage-tip"
-              style={{ left: `${Math.min(82, Math.max(18, (hx / W) * 100))}%` }}
+              style={{ left: `clamp(84px, ${hx}px, calc(100% - 84px))` }}
             >
               <strong>{fmtDateTime(hs.t)}</strong>
               <span>Sessão restante: {Math.round(100 - hs.five_hour)}%</span>
@@ -433,7 +452,7 @@ function UsageChart() {
               <i className="ukey past" />
               Dias anteriores
             </span>
-            <span className="usage-caption">Semana restante no último registro de cada dia</span>
+            <span className="usage-caption">% da semana restante, por dia</span>
           </div>
         )
       )}
@@ -445,42 +464,39 @@ function UsageView({
   usage,
   loading,
   onRefresh,
+  solto,
 }: {
   usage: ClaudeUsage | null;
   loading: boolean;
   onRefresh: () => void;
+  /** Sem cartão próprio: já está dentro do popover. */
+  solto?: boolean;
 }) {
   const [chart, setChart] = useState(false);
   const rl = usage?.rate_limits;
 
-  return (
+  const miolo = (
     <div className="usage">
       <div className="usage-head">
         <span className="usage-title">
           <ClaudeMark size={18} />
-          <strong>Claude</strong>
+          <h3 className="ui-titulo">Claude</h3>
         </span>
         <span className="usage-actions">
-          <button
-            type="button"
-            className="usage-icon"
-            title="Atualizar"
-            aria-label="Atualizar uso"
+          <BotaoIcone
+            tamanho="p"
+            rotulo="Atualizar uso"
+            icone={<Ico name="atualizar" size={16} />}
             onClick={onRefresh}
-            disabled={loading}
-          >
-            <Ico name="atualizar" size={16} />
-          </button>
-          <button
-            type="button"
-            className={`usage-icon${chart ? " on" : ""}`}
-            title="Histórico"
-            aria-label="Mostrar histórico"
-            aria-pressed={chart}
+            desativado={loading}
+          />
+          <BotaoIcone
+            tamanho="p"
+            rotulo="Mostrar histórico"
+            icone={<Ico name="grafico" size={16} />}
+            ativo={chart}
             onClick={() => setChart((c) => !c)}
-          >
-            <Ico name="grafico" size={16} />
-          </button>
+          />
         </span>
       </div>
 
@@ -496,6 +512,8 @@ function UsageView({
       )}
     </div>
   );
+
+  return solto ? miolo : <Cartao>{miolo}</Cartao>;
 }
 
 /** Cartão de uso da aba Claude. */
@@ -528,80 +546,54 @@ function usageTip(left: number | null, week: number | null): string {
 export function UsageRing() {
   const { usage, loading, load } = useClaudeUsage();
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState({ right: 8, bottom: 32 });
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const popRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (!buttonRef.current?.contains(target) && !popRef.current?.contains(target)) {
-        setOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  const toggle = () => {
-    if (!open && buttonRef.current) {
-      const r = buttonRef.current.getBoundingClientRect();
-      setPos({ right: window.innerWidth - r.right, bottom: window.innerHeight - r.top + 8 });
-    }
-    setOpen((o) => !o);
-  };
 
   const left = sessionLeft(usage);
   const week = weekLeft(usage);
   const band = bandOf(left);
-  const tip = usageTip(left, week);
   const R = 7.5;
   const C = 2 * Math.PI * R;
 
   return (
     <>
-      <button
-        ref={buttonRef}
-        type="button"
-        className={`usage-ring ${band}`}
-        aria-label="Uso do Claude"
-        aria-expanded={open}
-        title={tip}
-        onClick={toggle}
+      <Dica texto={open ? "" : usageTip(left, week)}>
+        <button
+          ref={buttonRef}
+          type="button"
+          className={`usage-ring ${band}`}
+          aria-label="Uso do Claude"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <svg width={18} height={18} viewBox="0 0 18 18" aria-hidden="true">
+            <circle className="usage-ring-track" cx={9} cy={9} r={R} fill="none" strokeWidth={2.2} />
+            {left !== null && left > 0 && (
+              <circle
+                className="usage-ring-arc"
+                cx={9}
+                cy={9}
+                r={R}
+                fill="none"
+                strokeWidth={2.2}
+                strokeLinecap="round"
+                strokeDasharray={`${(C * left) / 100} ${C}`}
+                transform="rotate(-90 9 9)"
+              />
+            )}
+          </svg>
+          <span className="usage-ring-pct">{left === null ? "–" : `${left}%`}</span>
+        </button>
+      </Dica>
+      <Popover
+        aberto={open}
+        onFechar={() => setOpen(false)}
+        ancora={buttonRef}
+        rotulo="Uso do Claude"
+        alinhar="fim"
+        largura={300}
       >
-        <svg width={18} height={18} viewBox="0 0 18 18" aria-hidden="true">
-          <circle className="usage-ring-track" cx={9} cy={9} r={R} fill="none" strokeWidth={2.2} />
-          {left !== null && left > 0 && (
-            <circle
-              className="usage-ring-arc"
-              cx={9}
-              cy={9}
-              r={R}
-              fill="none"
-              strokeWidth={2.2}
-              strokeLinecap="round"
-              strokeDasharray={`${(C * left) / 100} ${C}`}
-              transform="rotate(-90 9 9)"
-            />
-          )}
-        </svg>
-        <span className="usage-ring-pct">{left === null ? "–" : `${left}%`}</span>
-      </button>
-      {open &&
-        createPortal(
-          <div ref={popRef} className="usage-popover" style={{ right: pos.right, bottom: pos.bottom }}>
-            <UsageView usage={usage} loading={loading} onRefresh={load} />
-          </div>,
-          document.body,
-        )}
+        <UsageView usage={usage} loading={loading} onRefresh={load} solto />
+      </Popover>
     </>
   );
 }
