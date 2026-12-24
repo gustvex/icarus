@@ -8,7 +8,7 @@ Editor de código minimalista e focado em produtividade, feito com Tauri (Rust) 
 - **Editor** com abas, realce de sintaxe e salvamento com `Cmd+S`.
 - **Git** (somente leitura): status, branches, histórico e diff da worktree ou do arquivo aberto.
 - **Pull requests** via GitHub CLI (`gh`), com link para abrir no navegador.
-- **Claude** (API da Anthropic): envia o arquivo aberto e/ou o diff do Git e mostra a resposta. `Cmd+Enter` envia.
+- **Claude**: terminais com o Claude Code (o modelo é escolhido ao abrir) e painel com o uso do plano.
 
 ## Requisitos
 
@@ -16,7 +16,7 @@ Editor de código minimalista e focado em produtividade, feito com Tauri (Rust) 
 - Rust (via [rustup](https://rustup.rs))
 - No macOS: Xcode Command Line Tools (`xcode-select --install`)
 - Opcional: `gh` logado (`gh auth login`) para a aba de PRs
-- Opcional: chave da API da Anthropic (veja abaixo)
+- Opcional: Claude Code instalado (`~/.local/bin/claude` ou no PATH) para abrir terminais com o Claude
 
 ## Rodar em desenvolvimento
 
@@ -32,15 +32,6 @@ npm run tauri build
 ```
 
 O instalador fica em `src-tauri/target/release/bundle/`.
-
-## Chave da Anthropic
-
-Você pode:
-
-1. Colar a chave no painel **Claude** do app (ela é salva em `~/.config/minicode/anthropic_api_key`, com permissão só para o seu usuário), ou
-2. Exportar a variável `ANTHROPIC_API_KEY` antes de abrir o app pelo terminal.
-
-O modelo padrão é `claude-sonnet-5-6` e pode ser trocado no próprio painel.
 
 ## Filosofia
 
