@@ -110,7 +110,7 @@ export function TerminalChooser({ onDone, onCancel }: Props) {
       }
     });
 
-    write(`${BOLD}minicode${RESET} ${DIM}· Esc cancela a qualquer momento${RESET}\n\n`);
+    write(`${BOLD}Icarus${RESET} ${DIM}· Esc cancela a qualquer momento${RESET}\n\n`);
     ask();
 
     return () => {

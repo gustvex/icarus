@@ -1,4 +1,4 @@
-# minicode
+# Icarus
 
 Editor de código minimalista e focado em produtividade, feito com Tauri (Rust) e React.
 

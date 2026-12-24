@@ -137,7 +137,7 @@ export default function App() {
     if (!file) return;
     if (file.content !== file.saved) {
       const discard = await ask(`"${file.name}" tem alterações não salvas. Descartar?`, {
-        title: "minicode",
+        title: "Icarus",
         kind: "warning",
       });
       if (!discard) return;
@@ -325,7 +325,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar glass">
-        <strong className="brand">minicode</strong>
+        <strong className="brand">Icarus</strong>
         <button onClick={openFolder}>Abrir pasta</button>
         <span className="root-path" title={root ?? ""}>
           {root ?? "Nenhuma pasta aberta"}

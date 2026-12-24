@@ -125,7 +125,7 @@ fn open_workspace(path: String, app: AppHandle, state: State<AppState>) -> Resul
     Ok(root.display().to_string())
 }
 
-/// Primeira pasta passada na linha de comando (ex.: `open -a minicode --args <pasta>`).
+/// Primeira pasta passada na linha de comando (ex.: `open -a Icarus --args <pasta>`).
 #[tauri::command]
 fn startup_folder() -> Option<String> {
     std::env::args().skip(1).find(|a| Path::new(a).is_dir())
