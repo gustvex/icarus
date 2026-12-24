@@ -1,0 +1,54 @@
+/* Kit neomórfico escuro (icarus-design/design-v3/mudancas.md, itens 43 a 52).
+   Passo 1: só tokens em variáveis CSS. Nenhum componente usa estes valores ainda.
+   Importado em main.tsx depois do App.css, para sobrescrever --accent. */
+
+:root {
+  /* Superfície e textos (contraste medido na folha 14). */
+  --bg-neo: #1e2027;
+  --neo-texto: #cfcfcf;
+  --neo-texto-2: #9a9ca2;
+  --neo-desativado: #868991;
+
+  /* Sombras (item 51). Deslocamento e desfoque em px. Luz no alto e à esquerda, sombra embaixo e à direita.
+     As cores (luz e sombra) são propostas e pedem aprovação do Dev Icarus 2 junto com o item 51. */
+  --neo-luz: rgba(255, 255, 255, 0.06);
+  --neo-sombra: rgba(0, 0, 0, 0.45);
+  --neo-elevado: 6px 6px 12px var(--neo-sombra), -6px -6px 12px var(--neo-luz);
+  --neo-elevado-pequeno: 3px 3px 6px var(--neo-sombra), -3px -3px 6px var(--neo-luz);
+  --neo-hover: 8px 8px 16px var(--neo-sombra), -8px -8px 16px var(--neo-luz);
+  --neo-afundado: inset 4px 4px 8px var(--neo-sombra), inset -4px -4px 8px var(--neo-luz);
+
+  /* Raios (item 52) e alturas dos componentes. */
+  --neo-r-pilula: 20px;
+  --neo-h-pilula: 40px;
+  --neo-r-quadrado: 12px;
+  --neo-tam-quadrado: 40px;
+  --neo-r-campo: 12px;
+  --neo-h-campo: 36px;
+  --neo-r-busca: 18px;
+  --neo-h-busca: 36px;
+  --neo-r-chip: 14px;
+  --neo-h-chip: 28px;
+  --neo-r-chip-letra: 9px;
+  --neo-r-aba: 23px;
+  --neo-h-aba: 46px;
+  --neo-r-card: 30px;
+  --neo-r-modal: 24px;
+  --neo-r-menu: 16px;
+  --neo-r-item-menu: 12px;
+  --neo-r-balao: 13px;
+  --neo-r-trilho-progresso: 6px;
+  --neo-r-trilho-grafico: 14px;
+
+  /* Modal: véu translúcido atrás e cartão sólido na frente (itens 48 e 46). */
+  --neo-veu: rgba(11, 12, 16, 0.6);
+  --neo-cartao: #1e2027;
+
+  /* Foco pelo teclado (item 50): contorno de 2 px no acento, com 4 px de folga. */
+  --neo-foco-largura: 2px;
+  --neo-foco-folga: 4px;
+
+  /* ACENTO: monocromático branco-prata, sem âmbar em componentes novos.
+     TROCAR pela tabela do Designer Icarus 2 quando ela sair. */
+  --accent: #e6e7eb;
+}
