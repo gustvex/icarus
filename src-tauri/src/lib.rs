@@ -222,7 +222,7 @@ fn git_graph(state: State<AppState>) -> Result<String, String> {
         "--no-color",
         "-n",
         "300",
-        "--format=%H%x1f%P%x1f%D%x1f%an%x1f%ar%x1f%s",
+        "--format=%H%x1f%P%x1f%D%x1f%an%x1f%aI%x1f%s",
     ]))
 }
 

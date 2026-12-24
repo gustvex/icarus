@@ -36,7 +36,7 @@ export function PrCorner({
   error: string | null;
   loading: boolean;
   selected: number | null;
-  onSelect: (pr: Pr) => void;
+  onSelect: (pr: Pr, el: HTMLElement) => void;
   onRefresh: () => void;
   capacity: number;
   open: boolean;
@@ -78,7 +78,7 @@ export function PrCorner({
             key={pr.number}
             type="button"
             className={`pr-chip${selected === pr.number ? " picked" : ""}`}
-            onClick={() => onSelect(pr)}
+            onClick={(e) => onSelect(pr, e.currentTarget)}
             title={`${pr.title}${pr.isDraft ? " (rascunho)" : ""} · ${pr.headRefName} → ${pr.baseRefName}`}
           >
             <i className={`pr-dot ${pr.isDraft ? "draft" : "open"}`} aria-hidden="true" />

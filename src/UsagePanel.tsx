@@ -472,7 +472,7 @@ export function UsageRing() {
         title="Uso do Claude"
         onClick={toggle}
       >
-        <svg width={22} height={22} viewBox="0 0 24 24" aria-hidden="true">
+        <svg width={24} height={24} viewBox="0 0 24 24" aria-hidden="true">
           <circle className="usage-ring-track" cx={12} cy={12} r={R} fill="none" strokeWidth={2} />
           {left !== null && left > 0 && (
             <circle
@@ -487,7 +487,15 @@ export function UsageRing() {
               transform="rotate(-90 12 12)"
             />
           )}
-          <ClaudeRays />
+          <text
+            className="usage-ring-text"
+            x={12}
+            y={12}
+            textAnchor="middle"
+            dominantBaseline="central"
+          >
+            {left === null ? "–" : Math.round(left)}
+          </text>
         </svg>
       </button>
       {open &&

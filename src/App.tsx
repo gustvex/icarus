@@ -50,6 +50,21 @@ const readWidth = (key: string, fallback: number, min: number): number => {
 // Id único de terminal (letras e números, aceito pelo backend).
 const makeTermId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
+/** Nome da branch atual, lido da primeira linha de `git status --branch` ("## main...origin/main"). */
+function parseBranch(raw: string): string | null {
+  const first = raw.split("\n")[0] ?? "";
+  if (!first.startsWith("## ")) return null;
+  const body = first.slice(3);
+  if (body.startsWith("No commits yet on ")) return body.slice("No commits yet on ".length).trim();
+  if (body.startsWith("HEAD")) return "HEAD (sem branch)";
+  return body.split(/\.\.\.| \[/)[0].trim() || null;
+}
+
+/** Último pedaço do caminho: o nome da pasta aberta. */
+function folderNameOf(path: string): string {
+  return path.split("/").filter(Boolean).pop() ?? path;
+}
+
 export default function App() {
   const [root, setRoot] = useState<string | null>(null);
   const [files, setFiles] = useState<OpenFile[]>([]);
@@ -78,6 +93,19 @@ export default function App() {
   activeRef.current = activePath;
 
   const active = files.find((f) => f.path === activePath) ?? null;
+  const rootName = root ? folderNameOf(root) : null;
+
+  // Nome da branch atual, mostrado no topo. Atualiza ao trocar de pasta e quando arquivos mudam.
+  const [branch, setBranch] = useState<string | null>(null);
+  useEffect(() => {
+    if (!root) {
+      setBranch(null);
+      return;
+    }
+    invoke<string>("git_status")
+      .then((raw) => setBranch(parseBranch(raw)))
+      .catch(() => setBranch(null));
+  }, [root, treeVersion]);
 
   const openPath = async (picked: string) => {
     try {
@@ -86,7 +114,7 @@ export default function App() {
       setFiles([]);
       setActivePath(null);
       setTreeVersion((v) => v + 1);
-      setStatus(`Pasta aberta: ${opened}`);
+      setStatus("Pasta aberta.");
     } catch (e) {
       setStatus(String(e));
     }
@@ -109,6 +137,7 @@ export default function App() {
   }, []);
 
   const openFile = async (path: string) => {
+    setView("editor");
     if (filesRef.current.some((f) => f.path === path)) {
       setActivePath(path);
       return;
@@ -430,9 +459,19 @@ export default function App() {
           Icarus
         </strong>
         <button onClick={openFolder} title={tooltip("Abrir pasta")}>Abrir pasta</button>
-        <span className="root-path" title={root ?? ""}>
-          {root ?? "Nenhuma pasta aberta"}
-        </span>
+        {root ? (
+          <span className="root-name" title={root}>
+            {rootName}
+          </span>
+        ) : (
+          <span className="root-name muted">Nenhuma pasta aberta</span>
+        )}
+        {root && branch && (
+          <span className="root-branch" title={`Branch atual: ${branch}`}>
+            <Icon name="graph" size={12} />
+            {branch}
+          </span>
+        )}
       </header>
 
       {!root && <Welcome onOpenFolder={openFolder} onOpenPalette={() => setPalette(true)} />}

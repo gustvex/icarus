@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { UsageCard } from "./UsagePanel";
 
@@ -16,7 +16,7 @@ type Props = {
 };
 
 /** Coluna da direita: Git e Claude. Pull requests ficam na aba Grafo. */
-export function SidePanel({ root, activeFile, onStatus, tab, onTab }: Props) {
+export function SidePanel({ root, version, activeFile, onStatus, tab, onTab }: Props) {
   return (
     <aside className="panel">
       <nav className="seg panel-tabs" role="tablist">
@@ -35,7 +35,7 @@ export function SidePanel({ root, activeFile, onStatus, tab, onTab }: Props) {
       <div className="panel-body">
         {!root && <p className="muted">Abra uma pasta para usar este painel.</p>}
         {root && tab === "git" && (
-          <GitView root={root} activeFile={activeFile} onStatus={onStatus} />
+          <GitView root={root} version={version} activeFile={activeFile} onStatus={onStatus} />
         )}
         {root && tab === "claude" && (
           <ClaudeView root={root} activeFile={activeFile} onStatus={onStatus} />
@@ -45,48 +45,88 @@ export function SidePanel({ root, activeFile, onStatus, tab, onTab }: Props) {
   );
 }
 
+type GitTab = "status" | "branches" | "log" | "diff";
+
+const GIT_TABS: [GitTab, string][] = [
+  ["status", "Status"],
+  ["branches", "Branches"],
+  ["log", "Histórico"],
+  ["diff", "Diff"],
+];
+
+/** Comando, argumentos e título de cada visão do Git. "Diff" mostra o arquivo aberto, se houver. */
+function gitSpec(tab: GitTab, file: ActiveFile | null): { cmd: string; args?: Record<string, unknown>; title: string } {
+  switch (tab) {
+    case "status":
+      return { cmd: "git_status", title: "Status" };
+    case "branches":
+      return { cmd: "git_branches", title: "Branches" };
+    case "log":
+      return { cmd: "git_log", title: "Histórico" };
+    case "diff":
+      return file
+        ? { cmd: "git_diff", args: { path: file.path }, title: `Diff de ${file.name}` }
+        : { cmd: "git_diff", args: { path: null }, title: "Diff do projeto" };
+  }
+}
+
 function GitView({
+  version,
   activeFile,
   onStatus,
 }: {
   root: string;
+  version: number;
   activeFile: ActiveFile | null;
   onStatus: (msg: string) => void;
 }) {
-  const [output, setOutput] = useState("");
-  const [title, setTitle] = useState("");
+  // Abre sempre em Status; recarrega quando a visão, o arquivo aberto ou a pasta mudam.
+  const [tab, setTab] = useState<GitTab>("status");
+  const [output, setOutput] = useState<{ title: string; text: string } | null>(null);
+  const filePath = activeFile?.path ?? null;
 
-  const show = async (label: string, cmd: string, args?: Record<string, unknown>) => {
-    try {
-      const text = await invoke<string>(cmd, args);
-      setTitle(label);
-      setOutput(text.trim() || "(sem saída)");
-    } catch (e) {
-      setTitle(label);
-      setOutput(String(e));
-      onStatus(String(e));
-    }
-  };
+  useEffect(() => {
+    let alive = true;
+    const spec = gitSpec(tab, activeFile);
+    invoke<string>(spec.cmd, spec.args)
+      .then((text) => {
+        if (alive) setOutput({ title: spec.title, text: text.trim() || "(sem saída)" });
+      })
+      .catch((e) => {
+        if (!alive) return;
+        setOutput({ title: spec.title, text: String(e) });
+        onStatus(String(e));
+      });
+    return () => {
+      alive = false;
+    };
+    // activeFile entra pelo caminho (filePath); onStatus muda a cada render e não deve recarregar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, filePath, version]);
 
   return (
     <div className="stack">
-      <div className="row-buttons">
-        <button onClick={() => show("Status", "git_status")}>Status</button>
-        <button onClick={() => show("Branches", "git_branches")}>Branches</button>
-        <button onClick={() => show("Histórico", "git_log")}>Histórico</button>
-        <button onClick={() => show("Diff da worktree", "git_diff")}>Diff</button>
-        {activeFile && (
+      <nav className="seg git-tabs" role="tablist" aria-label="Visões do Git">
+        {GIT_TABS.map(([id, label]) => (
           <button
-            onClick={() =>
-              show(`Diff de ${activeFile.name}`, "git_diff", { path: activeFile.path })
-            }
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            className={tab === id ? "active" : ""}
+            onClick={() => setTab(id)}
           >
-            Diff do arquivo
+            {label}
           </button>
-        )}
-      </div>
-      {title && <div className="section-title">{title}</div>}
-      <pre className="output">{output || "Escolha uma visão acima."}</pre>
+        ))}
+      </nav>
+      {output ? (
+        <>
+          <div className="section-title">{output.title}</div>
+          <pre className="output">{output.text}</pre>
+        </>
+      ) : (
+        <p className="muted">Escolha uma visão acima.</p>
+      )}
     </div>
   );
 }

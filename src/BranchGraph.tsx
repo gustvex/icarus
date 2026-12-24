@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { PrCorner, PrDetails, type Pr } from "./PrPanel";
 import { PALETTE } from "./palette";
@@ -85,7 +85,15 @@ function layout(commits: Commit[]): { rows: Row[]; width: number } {
     c.parents.forEach((p, k) => {
       const existing = after.indexOf(p);
       if (existing !== -1) {
-        edges.push(existing);
+        // Pai que já tem faixa (ex.: várias branches saindo do mesmo commit). O primeiro pai
+        // mantém a faixa do commit descendo reta até o pai: cada branch fica na sua faixa
+        // e converge no commit de origem, em vez de todas caírem na mesma coluna.
+        if (k === 0) {
+          after[col] = p;
+          edges.push(col);
+        } else {
+          edges.push(existing);
+        }
         return;
       }
       let slot = k === 0 ? col : after.indexOf(null);
@@ -146,6 +154,51 @@ function pillsOf(refs: string[]): Pill[] {
 
 /** Nome puro da branch numa referência do Git ("HEAD -> x", "origin/x" viram "x"). */
 const branchName = (raw: string) => raw.replace(/^HEAD -> /, "").replace(/^origin\//, "");
+
+const RELATIVO = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto", style: "short" });
+const UNIDADES: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["year", 31536000],
+  ["month", 2592000],
+  ["week", 604800],
+  ["day", 86400],
+  ["hour", 3600],
+  ["minute", 60],
+];
+
+/** Tempo relativo em português ("há 2 h", "ontem") a partir da data ISO que o Git devolve. */
+function quandoRelativo(iso: string, now = Date.now()): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return iso;
+  const segundos = Math.round((t - now) / 1000);
+  for (const [unidade, tamanho] of UNIDADES) {
+    if (Math.abs(segundos) >= tamanho) return RELATIVO.format(Math.round(segundos / tamanho), unidade);
+  }
+  return RELATIVO.format(0, "second");
+}
+
+/** Data completa em português, para o painel de detalhes. */
+function quandoAbsoluto(iso: string): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return iso;
+  return new Date(t).toLocaleString("pt-BR", { dateStyle: "medium", timeStyle: "short" });
+}
+
+/** Posiciona o painel flutuante junto do item clicado, sem sair da área do gráfico. */
+function placePop(
+  anchor: { x: number; y: number; h: number },
+  pop: { w: number; h: number },
+  stage: { w: number; h: number },
+): { left: number; top: number } {
+  const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(v, max));
+  let top = anchor.y + anchor.h + 6;
+  if (top + pop.h > stage.h - 8) top = anchor.y - pop.h - 6; // não cabe embaixo: abre para cima
+  return {
+    left: clamp(anchor.x, 8, stage.w - pop.w - 8),
+    top: clamp(top, 8, Math.max(8, stage.h - pop.h - 8)),
+  };
+}
+
+type Anchor = { x: number; y: number; h: number };
 
 function GraphSvg({
   rows,
@@ -273,7 +326,7 @@ function CommitDetails({ commit }: { commit: Commit }) {
         <dt>Autor</dt>
         <dd>{commit.author}</dd>
         <dt>Quando</dt>
-        <dd>{commit.when}</dd>
+        <dd>{quandoAbsoluto(commit.when)}</dd>
         {commit.parents.length > 1 && (
           <>
             <dt>Tipo</dt>
@@ -308,8 +361,17 @@ export function BranchGraph({ root, version }: { root: string; version: number }
   const [prLoading, setPrLoading] = useState(false);
   const [prOpen, setPrOpen] = useState(false);
   const [stageH, setStageH] = useState(0);
-  const stageRef = useRef<HTMLDivElement>(null);
+  // Onde o usuário clicou (em relação ao gráfico) e onde o painel flutuante foi posto.
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
+  const [popPos, setPopPos] = useState<{ left: number; top: number } | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null);
   const popRef = useRef<HTMLDivElement>(null);
+  // Ref estável: sempre que a área do gráfico é (re)montada, o observador acompanha o elemento novo.
+  const attachStage = useCallback((el: HTMLDivElement | null) => {
+    stageRef.current = el;
+    setStageEl(el);
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -353,14 +415,14 @@ export function BranchGraph({ root, version }: { root: string; version: number }
 
   // Mede a área do gráfico para saber quantos PRs cabem no bloco do canto sem rolagem.
   useEffect(() => {
-    const el = stageRef.current;
+    const el = stageEl;
     if (!el) return;
     const measure = () => setStageH(el.clientHeight);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [stageEl]);
 
   // Painel flutuante: fecha com Esc ou com clique fora dele.
   useEffect(() => {
@@ -397,7 +459,37 @@ export function BranchGraph({ root, version }: { root: string; version: number }
   const pickedCommit = selection?.kind === "commit" ? commits.find((c) => c.hash === selection.hash) ?? null : null;
   const pickedPr = selection?.kind === "pr" ? prs?.find((p) => p.number === selection.number) ?? null : null;
 
-  const selectPr = (pr: Pr) => {
+  // Commit destacado no gráfico: o próprio, ou a ponta do PR escolhido.
+  const linkedHash =
+    selection?.kind === "commit"
+      ? selection.hash
+      : selection?.kind === "pr"
+        ? [...prsByHash.entries()].find(([, list]) => list.some((p) => p.number === selection.number))?.[0] ?? null
+        : null;
+
+  // Posiciona o painel perto do item clicado, depois que ele já foi desenhado (para medir o tamanho).
+  useLayoutEffect(() => {
+    const pop = popRef.current;
+    const stage = stageRef.current;
+    if (!selection || !anchor || !pop || !stage) return;
+    setPopPos(
+      placePop(anchor, { w: pop.offsetWidth, h: pop.offsetHeight }, { w: stage.clientWidth, h: stage.clientHeight }),
+    );
+  }, [selection, anchor]);
+
+  const anchorOf = (el: HTMLElement): Anchor => {
+    const s = stageRef.current?.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return { x: r.left - (s?.left ?? 0), y: r.top - (s?.top ?? 0), h: r.height };
+  };
+
+  const selectCommit = (hash: string, el: HTMLElement) => {
+    setAnchor(anchorOf(el));
+    setSelection({ kind: "commit", hash });
+  };
+
+  const selectPr = (pr: Pr, el: HTMLElement) => {
+    setAnchor(anchorOf(el));
     setSelection({ kind: "pr", number: pr.number });
     // Se a ponta do PR aparece no gráfico, rola até a linha dele.
     const tip = commits.find((c) => (prsByHash.get(c.hash) ?? []).some((p) => p.number === pr.number));
@@ -405,6 +497,9 @@ export function BranchGraph({ root, version }: { root: string; version: number }
   };
 
   const capacity = Math.max(1, Math.floor((stageH - PR_OVERHEAD) / PR_ROW));
+  // Até onde o bloco de PRs desce (px a partir do topo): as linhas abaixo dele usam a largura toda.
+  const shownPrs = prs ? (prOpen ? prs.length : Math.min(prs.length, capacity)) : 0;
+  const prBlockBottom = shownPrs > 0 ? 10 + PR_OVERHEAD + shownPrs * PR_ROW : 0;
 
   return (
     <div className="graph-view">
@@ -418,27 +513,29 @@ export function BranchGraph({ root, version }: { root: string; version: number }
       {error && <p className="error">Não consegui ler o histórico: {error}</p>}
       {!error && !loading && commits.length === 0 && <p className="muted">Nenhum commit ainda nesta pasta.</p>}
 
-      <div className="graph-stage" ref={stageRef}>
+      <div className="graph-stage" ref={attachStage}>
         <div className="graph-scroll">
           {commits.length > 0 && (
             <div className="graph">
               <GraphSvg rows={laid.rows} width={laid.width} commits={commits} prHashes={prHashes} />
-              <div className="graph-list" style={{ paddingRight: (prs?.length ?? 0) > 0 ? PR_BLOCK_W + 16 : 8 }}>
-                {commits.map((c) => {
-                  const picked = selection?.kind === "commit" && selection.hash === c.hash;
+              <div className="graph-list">
+                {commits.map((c, i) => {
+                  const picked = c.hash === linkedHash;
+                  // Linhas que ficam sob o bloco de PRs deixam essa faixa livre; as de baixo usam a largura toda.
+                  const underPrs = prBlockBottom > 0 && 4 + i * ROW < prBlockBottom;
                   return (
                     <button
                       key={c.hash}
                       id={`row-${c.hash}`}
                       className={`graph-row ${picked ? "picked" : ""}`}
-                      style={{ height: ROW }}
+                      style={{ height: ROW, marginRight: underPrs ? PR_BLOCK_W + 8 : 0 }}
                       title={c.hash}
-                      onClick={() => setSelection({ kind: "commit", hash: c.hash })}
+                      onClick={(e) => selectCommit(c.hash, e.currentTarget)}
                     >
                       {pillsOf(c.refs).map((p) => (
                         <span key={`${p.kind}-${p.label}`} className={`ref ref-${p.kind}`}>
                           {p.label}
-                          {p.both && <em className="ref-both">+ origin</em>}
+                          {p.both && <i className="ref-dot" title="Também no origin" aria-label="Também no origin" />}
                         </span>
                       ))}
                       {(prsByHash.get(c.hash) ?? []).map((pr) => (
@@ -447,8 +544,8 @@ export function BranchGraph({ root, version }: { root: string; version: number }
                         </span>
                       ))}
                       <span className="graph-subject">{c.subject}</span>
-                      <span className="graph-meta">
-                        {c.author} · {c.when}
+                      <span className="graph-meta" title={`${c.author} · ${quandoAbsoluto(c.when)}`}>
+                        {quandoRelativo(c.when)}
                       </span>
                     </button>
                   );
@@ -463,7 +560,7 @@ export function BranchGraph({ root, version }: { root: string; version: number }
           error={prError}
           loading={prLoading}
           selected={pickedPr?.number ?? null}
-          onSelect={selectPr}
+          onSelect={(pr, el) => selectPr(pr, el)}
           onRefresh={loadPrs}
           capacity={capacity}
           open={prOpen}
@@ -471,7 +568,13 @@ export function BranchGraph({ root, version }: { root: string; version: number }
         />
 
         {(pickedPr || pickedCommit) && (
-          <div className="graph-pop" ref={popRef} role="dialog" aria-label="Detalhes">
+          <div
+            className="graph-pop"
+            ref={popRef}
+            role="dialog"
+            aria-label="Detalhes"
+            style={popPos ? { left: popPos.left, top: popPos.top } : { visibility: "hidden" }}
+          >
             {pickedPr && <PrDetails key={pickedPr.number} pr={pickedPr} />}
             {pickedCommit && <CommitDetails key={pickedCommit.hash} commit={pickedCommit} />}
           </div>

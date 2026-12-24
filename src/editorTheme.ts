@@ -24,7 +24,10 @@ const chrome = EditorView.theme(
 );
 
 const highlight = HighlightStyle.define([
-  { tag: [t.keyword, t.controlKeyword, t.operatorKeyword, t.modifier], color: PALETTE.keyword },
+  {
+    tag: [t.keyword, t.controlKeyword, t.operatorKeyword, t.definitionKeyword, t.modifier],
+    color: PALETTE.keyword,
+  },
   { tag: [t.string, t.special(t.string), t.regexp], color: PALETTE.string },
   { tag: [t.number, t.bool, t.null, t.attributeName], color: PALETTE.number },
   { tag: [t.function(t.variableName), t.function(t.propertyName)], color: PALETTE.function },
