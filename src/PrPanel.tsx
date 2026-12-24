@@ -18,6 +18,9 @@ export type Pr = {
   state: "OPEN" | "CLOSED" | "MERGED";
   url: string;
   author: { login: string } | null;
+  /** Commit de mesclagem (merge ou squash) e ponta da branch do PR: ligam o PR às bolinhas da árvore. */
+  mergeCommit?: { oid: string } | null;
+  headRefOid?: string;
 };
 
 /** Estado visível do PR: rascunho e aberto vêm do GitHub; mesclado e fechado são estados próprios. */
