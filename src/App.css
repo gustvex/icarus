@@ -2358,6 +2358,8 @@ kbd {
 .contrast-warn code {
   font-family: var(--mono, ui-monospace, monospace);
   font-size: 12px;
+}
+
 /* ----- Visual v1 (sprint-3-visual): barras com a mesma altura e cor do Git na árvore ----- */
 
 /* Botões da barra superior, das visões e do rodapé: 28 px, todos iguais. */
