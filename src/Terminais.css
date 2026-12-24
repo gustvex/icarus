@@ -233,6 +233,13 @@
   min-width: 0;
 }
 
+.orq-cartao-rodape span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .estado-chip {
   flex: none;
   padding: 1px 7px;

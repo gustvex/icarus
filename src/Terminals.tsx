@@ -311,7 +311,6 @@ export function TerminalSurface({
                 onClick={() => escolher(s.id)}
               >
                 <Mascote forma={s.forma} tamanho={20} variante="aba" estado={estado} />
-                <span className={`estado-dot ${estado}`} aria-hidden="true" />
                 <span className="term-pill-nome">{name}</span>
                 <button
                   className="pill-close"
@@ -391,7 +390,7 @@ export function TerminalSurface({
                         </div>
                         <div className="orq-cartao-rodape muted small">
                           <span>{vida.tempos[s.id] ?? "sem saída"}</span>
-                          <span>Arquivo em edição: não detectado</span>
+                          <span>Arquivo: não detectado</span>
                         </div>
                       </div>
                     </div>
