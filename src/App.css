@@ -2285,3 +2285,41 @@ kbd {
 .graph-pop.graph-pop-pr {
   width: 300px;
 }
+
+/* Temas (itens 23 a 26): coluna de razão de contraste nos tokens de sintaxe, erro de hex e sugestão. */
+.token-row {
+  grid-template-columns: 34px 1fr 96px 36px 64px;
+}
+
+.token-ratio {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.token-ratio.ok {
+  color: var(--success);
+}
+
+.token-ratio.low {
+  color: var(--warning);
+}
+
+.token-error {
+  margin: -4px 0 4px 42px;
+}
+
+.theme-group {
+  display: grid;
+  gap: 6px;
+}
+
+.theme-group > p {
+  margin: 0;
+}
+
+.contrast-warn code {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12px;
+}

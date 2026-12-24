@@ -146,16 +146,60 @@ export function contrastRatio(a: string, b: string): number {
 
 export const MIN_CONTRAST = 4.5;
 
+/** Mistura duas cores hex: t = 0 devolve a primeira, t = 1 devolve a segunda. */
+function mixHex(a: string, b: string, t: number): string {
+  return (
+    "#" +
+    [1, 3, 5]
+      .map((i) => {
+        const va = parseInt(a.slice(i, i + 2), 16);
+        const vb = parseInt(b.slice(i, i + 2), 16);
+        return Math.round(va * (1 - t) + vb * t).toString(16).padStart(2, "0");
+      })
+      .join("")
+  );
+}
+
+/**
+ * Sugestão para texto que não chega a 4,5:1: clareia a cor (fundo escuro) ou escurece (fundo claro)
+ * até passar. É só uma sugestão; quem aplica é o usuário.
+ */
+export function suggestContrast(fg: string, bg: string): string {
+  const target = luminance(bg) < 0.5 ? "#ffffff" : "#000000";
+  for (let step = 1; step <= 100; step++) {
+    const candidate = mixHex(fg, target, step / 100);
+    if (contrastRatio(candidate, bg) >= MIN_CONTRAST) return candidate;
+  }
+  return target;
+}
+
+export type ContrastIssue = {
+  key: TokenKey;
+  label: string;
+  ratio: number;
+  against: string;
+  /** Cor sugerida para o token (passa 4,5:1 contra o mesmo fundo). */
+  suggestion: string;
+};
+
 /** Tokens de texto (cores usadas sobre o fundo) que ficam abaixo de 4,5:1. */
-export function contrastIssues(c: ThemeColors): { label: string; ratio: number; against: string }[] {
+export function contrastIssues(c: ThemeColors): ContrastIssue[] {
   const textKeys = TOKENS.filter((t) => t.group === "Texto" || t.group === "Estado" || t.group === "Sintaxe");
-  const out: { label: string; ratio: number; against: string }[] = [];
+  const out: ContrastIssue[] = [];
   for (const t of textKeys) {
     const ratio = contrastRatio(c[t.key], c.bg1);
-    if (ratio < MIN_CONTRAST) out.push({ label: t.label, ratio, against: "fundo do editor" });
+    if (ratio < MIN_CONTRAST)
+      out.push({ key: t.key, label: t.label, ratio, against: "fundo do editor", suggestion: suggestContrast(c[t.key], c.bg1) });
   }
   const term = contrastRatio(c.termFg, c.termBg);
-  if (term < MIN_CONTRAST) out.push({ label: "Terminal: texto", ratio: term, against: "fundo do terminal" });
+  if (term < MIN_CONTRAST)
+    out.push({
+      key: "termFg",
+      label: "Terminal: texto",
+      ratio: term,
+      against: "fundo do terminal",
+      suggestion: suggestContrast(c.termFg, c.termBg),
+    });
   return out;
 }
 
