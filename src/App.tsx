@@ -488,10 +488,13 @@ export default function App() {
       {!root && <Welcome onOpenFolder={openFolder} onOpenPalette={() => setPalette(true)} />}
 
       <div
-        className={root ? "workspace" : "workspace hidden"}
+        className={`${root ? "workspace" : "workspace hidden"}${view === "graph" ? " workspace-graph" : ""}`}
         ref={workspaceRef}
         style={{
-          gridTemplateColumns: `${colLeft}px ${DIVIDER_PX}px minmax(${CENTER_MIN}px, 1fr) ${DIVIDER_PX}px ${colRight}px`,
+          gridTemplateColumns:
+            view === "graph"
+              ? "minmax(0, 1fr)"
+              : `${colLeft}px ${DIVIDER_PX}px minmax(${CENTER_MIN}px, 1fr) ${DIVIDER_PX}px ${colRight}px`,
         }}
       >
         <aside className="sidebar glass">
