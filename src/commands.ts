@@ -34,6 +34,7 @@ export type CommandId =
   | "viewGraph"
   | "panelClaude"
   | "settings"
+  | "themes"
   | "palette";
 
 export type Command = { id: CommandId; label: string; shortcut?: string };
@@ -71,6 +72,7 @@ export const COMMAND_GROUPS: CommandGroup[] = [
       { id: "viewGraph", label: "Mostrar grafo" },
       { id: "panelClaude", label: "Abrir painel Claude" },
       { id: "settings", label: "Ajustes de perguntas ao abrir terminal" },
+      { id: "themes", label: "Temas..." },
       { id: "palette", label: "Lista de comandos", shortcut: SHORTCUTS.palette },
     ],
   },

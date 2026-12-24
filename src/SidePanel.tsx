@@ -70,6 +70,75 @@ function gitSpec(tab: GitTab, file: ActiveFile | null): { cmd: string; args?: Re
   }
 }
 
+/** Lê a saída de `git status --short --branch` em frases e lista de arquivos. */
+export function parseGitStatus(text: string) {
+  const lines = text.split("\n");
+  const header = lines[0]?.startsWith("## ") ? lines[0].slice(3) : "";
+  const body = header ? lines.slice(1) : lines;
+
+  const bracket = header.indexOf(" [");
+  const track = bracket >= 0 ? header.slice(bracket + 2, -1) : "";
+  const names = bracket >= 0 ? header.slice(0, bracket) : header;
+  const dots = names.indexOf("...");
+  let branch = dots >= 0 ? names.slice(0, dots) : names;
+  const upstream = dots >= 0 ? names.slice(dots + 3) : null;
+  if (branch.startsWith("No commits yet on ")) branch = branch.slice("No commits yet on ".length);
+
+  const ahead = Number(track.match(/ahead (\d+)/)?.[1] ?? 0);
+  const behind = Number(track.match(/behind (\d+)/)?.[1] ?? 0);
+  const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+  let sync: string;
+  if (branch.startsWith("HEAD")) sync = "sem branch (HEAD solto)";
+  else if (!upstream) sync = "sem origin configurado";
+  else if (track.includes("gone")) sync = `a branch remota ${upstream} foi apagada`;
+  else if (ahead && behind) sync = `${ahead} ${plural(ahead, "commit", "commits")} à frente e ${behind} atrás de ${upstream}`;
+  else if (ahead) sync = `${ahead} ${plural(ahead, "commit", "commits")} à frente de ${upstream}`;
+  else if (behind) sync = `${behind} ${plural(behind, "commit", "commits")} atrás de ${upstream}`;
+  else sync = `em dia com ${upstream}`;
+
+  const files = body
+    .filter((l) => l.trim().length > 0)
+    .map((l) => ({ code: l.slice(0, 2), path: l.slice(3), staged: l[0] !== " " && l[0] !== "?" }));
+
+  return { branch: branch || "(sem branch)", sync, files };
+}
+
+function fileLabel(code: string): string {
+  if (code === "??") return "Não rastreado";
+  if (code.includes("U")) return "Conflito";
+  if (code.includes("A")) return "Novo";
+  if (code.includes("D")) return "Excluído";
+  if (code.includes("R")) return "Renomeado";
+  return "Modificado";
+}
+
+function GitStatusView({ text }: { text: string }) {
+  const s = parseGitStatus(text);
+  return (
+    <div className="git-status">
+      <p className="git-summary">
+        <strong>{s.branch}</strong>, {s.sync}
+      </p>
+      {s.files.length === 0 ? (
+        <p className="muted">Nenhum arquivo alterado.</p>
+      ) : (
+        <>
+          <div className="section-title">Arquivos alterados · {s.files.length}</div>
+          <ul className="git-files">
+            {s.files.map((f) => (
+              <li key={f.path + f.code}>
+                <span className="git-code">{fileLabel(f.code)}</span>
+                <span className="git-path">{f.path}</span>
+                {f.staged && <span className="git-staged muted small">preparado</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 function GitView({
   version,
   activeFile,
@@ -82,7 +151,7 @@ function GitView({
 }) {
   // Abre sempre em Status; recarrega quando a visão, o arquivo aberto ou a pasta mudam.
   const [tab, setTab] = useState<GitTab>("status");
-  const [output, setOutput] = useState<{ title: string; text: string } | null>(null);
+  const [output, setOutput] = useState<{ title: string; text: string; error?: boolean } | null>(null);
   const filePath = activeFile?.path ?? null;
 
   useEffect(() => {
@@ -90,11 +159,11 @@ function GitView({
     const spec = gitSpec(tab, activeFile);
     invoke<string>(spec.cmd, spec.args)
       .then((text) => {
-        if (alive) setOutput({ title: spec.title, text: text.trim() || "(sem saída)" });
+        if (alive) setOutput({ title: spec.title, text: text.trim() });
       })
       .catch((e) => {
         if (!alive) return;
-        setOutput({ title: spec.title, text: String(e) });
+        setOutput({ title: spec.title, text: String(e), error: true });
         onStatus(String(e));
       });
     return () => {
@@ -119,7 +188,17 @@ function GitView({
           </button>
         ))}
       </nav>
-      {output ? (
+      {output && !output.error && !output.text ? (
+        <>
+          <div className="section-title">{output.title}</div>
+          <p className="muted small">Nada a mostrar nesta visão.</p>
+        </>
+      ) : output && tab === "status" && !output.error ? (
+        <>
+          <div className="section-title">{output.title}</div>
+          <GitStatusView text={output.text} />
+        </>
+      ) : output ? (
         <>
           <div className="section-title">{output.title}</div>
           <pre className="output">{output.text}</pre>

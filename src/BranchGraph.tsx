@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { PrCorner, PrDetails, type Pr } from "./PrPanel";
-import { PALETTE } from "./palette";
+import { useThemeState, type ThemeColors, type TokenKey } from "./themes";
 
 // Grafo de branches desenhado à mão em SVG. Cada faixa (lane) é uma coluna;
 // cada commit ocupa uma linha. O gráfico usa a área toda; os PRs ficam num bloco
@@ -35,7 +35,6 @@ const PR_ROW = 22;
 const PR_OVERHEAD = 62;
 /** Largura do bloco de PRs (px). A lista de commits deixa esse espaço livre à direita. */
 const PR_BLOCK_W = 236;
-const colorOf = (lane: number) => PALETTE.lanes[lane % PALETTE.lanes.length];
 
 function parse(raw: string): Commit[] {
   return raw
@@ -205,13 +204,16 @@ function GraphSvg({
   width,
   commits,
   prHashes,
+  colors,
 }: {
   rows: Row[];
   width: number;
   commits: Commit[];
   prHashes: Set<string>;
+  colors: ThemeColors;
 }) {
   const x = (lane: number) => PAD + lane * LANE;
+  const colorOf = (lane: number) => colors[`lane${lane % 6}` as TokenKey];
   const height = rows.length * ROW;
   const svgWidth = PAD * 2 + width * LANE;
   const items: ReactElement[] = [];
@@ -262,7 +264,7 @@ function GraphSvg({
     // Commit que é a ponta de um PR aberto ganha um anel.
     if (prHashes.has(commit.hash)) {
       items.push(
-        <circle key={`pr${i}`} cx={xc} cy={ym} r={8} fill="none" style={{ stroke: PALETTE.accent }} strokeWidth={1.5} />,
+        <circle key={`pr${i}`} cx={xc} cy={ym} r={8} fill="none" style={{ stroke: colors.accent }} strokeWidth={1.5} />,
       );
     }
     items.push(
@@ -271,7 +273,7 @@ function GraphSvg({
         cx={xc}
         cy={ym}
         r={isHead ? 6 : 4.5}
-        fill={isMerge ? PALETTE.bg1 : colorOf(r.col)}
+        fill={isMerge ? colors.bg1 : colorOf(r.col)}
         stroke={colorOf(r.col)}
         strokeWidth={isHead ? 2.5 : 2}
       />,
@@ -352,6 +354,7 @@ function CommitDetails({ commit }: { commit: Commit }) {
 }
 
 export function BranchGraph({ root, version }: { root: string; version: number }) {
+  const themeColors = useThemeState().colors;
   const [commits, setCommits] = useState<Commit[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -517,7 +520,7 @@ export function BranchGraph({ root, version }: { root: string; version: number }
         <div className="graph-scroll">
           {commits.length > 0 && (
             <div className="graph">
-              <GraphSvg rows={laid.rows} width={laid.width} commits={commits} prHashes={prHashes} />
+              <GraphSvg rows={laid.rows} width={laid.width} commits={commits} prHashes={prHashes} colors={themeColors} />
               <div className="graph-list">
                 {commits.map((c, i) => {
                   const picked = c.hash === linkedHash;

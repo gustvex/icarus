@@ -4,7 +4,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { subscribeTerm } from "./terminalBus";
-import { TERMINAL_THEME } from "./palette";
+import { currentTheme, subscribeTheme, terminalTheme } from "./themes";
 import { DEFAULT_EFFORT, DEFAULT_MODEL, EFFORTS, MODELS, modelName } from "./claudeOptions";
 import { ModelPicker } from "./ModelPicker";
 
@@ -23,7 +23,10 @@ function TerminalPane({ id, active }: { id: string; active: boolean }) {
       fontFamily: 'ui-monospace, Menlo, "SF Mono", monospace',
       fontSize: 13,
       scrollback: 5000,
-      theme: TERMINAL_THEME,
+      theme: terminalTheme(currentTheme().colors),
+    });
+    const unsubTheme = subscribeTheme(() => {
+      term.options.theme = terminalTheme(currentTheme().colors);
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -55,6 +58,7 @@ function TerminalPane({ id, active }: { id: string; active: boolean }) {
 
     return () => {
       observer.disconnect();
+      unsubTheme();
       input.dispose();
       unsub();
       term.dispose();

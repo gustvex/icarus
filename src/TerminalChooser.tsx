@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { DEFAULT_EFFORT, DEFAULT_MODEL, EFFORTS, MODELS, modelName } from "./claudeOptions";
-import { TERMINAL_THEME } from "./palette";
+import { currentTheme, terminalTheme } from "./themes";
 
 // Modo "perguntas no terminal": as opções aparecem numa tela de terminal.
 // Setas ↑ ↓ movem a linha destacada, Enter confirma e segue, Esc cancela.
@@ -32,7 +32,7 @@ export function TerminalChooser({ onDone, onCancel }: Props) {
       cursorBlink: false,
       fontFamily: 'ui-monospace, Menlo, "SF Mono", monospace',
       fontSize: 13,
-      theme: TERMINAL_THEME,
+      theme: terminalTheme(currentTheme().colors),
     });
     term.open(host);
     term.focus();

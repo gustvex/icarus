@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
@@ -12,7 +12,9 @@ import { TerminalChooser } from "./TerminalChooser";
 import { effortName, loadChoice, modelName, saveChoice } from "./claudeOptions";
 import { forgetTerm } from "./terminalBus";
 import { languageFor } from "./languages";
-import { icarusEditor } from "./editorTheme";
+import { editorExtensions } from "./editorTheme";
+import { ThemesScreen } from "./ThemesScreen";
+import { useThemeState } from "./themes";
 import { IcarusMark } from "./Brand";
 import { Welcome } from "./Welcome";
 import { Icon } from "./Icons";
@@ -80,6 +82,9 @@ export default function App() {
   const [askMode, setAskMode] = useState<AskMode>(readAskMode);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [palette, setPalette] = useState(false);
+  const [themesOpen, setThemesOpen] = useState(false);
+  const theme = useThemeState();
+  const editorExt = useMemo(() => editorExtensions(theme.colors), [theme]);
   const [panelTab, setPanelTab] = useState<PanelTab>("git");
   const settingsRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -391,6 +396,9 @@ export default function App() {
       case "settings":
         setSettingsOpen(true);
         break;
+      case "themes":
+        setThemesOpen(true);
+        break;
       case "palette":
         break;
     }
@@ -561,6 +569,16 @@ export default function App() {
                         <span className="choice-sub">{sub}</span>
                       </button>
                     ))}
+                    <button
+                      className="popover-choice"
+                      onClick={() => {
+                        setSettingsOpen(false);
+                        setThemesOpen(true);
+                      }}
+                    >
+                      <span className="choice-title">Temas...</span>
+                      <span className="choice-sub">Cores do app, do editor e do terminal</span>
+                    </button>
                   </div>
                 )}
               </div>
@@ -602,7 +620,7 @@ export default function App() {
                   value={active.content}
                   height="100%"
                   theme="none"
-                  extensions={[...languageFor(active.name), ...icarusEditor]}
+                  extensions={[...languageFor(active.name), ...editorExt]}
                   onChange={(value) => updateContent(active.path, value)}
                 />
               ) : (
@@ -656,9 +674,10 @@ export default function App() {
         />
       </div>
 
+      {themesOpen && <ThemesScreen onClose={() => setThemesOpen(false)} />}
       {palette && (
         <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && setPalette(false)}>
-          <div className="modal palette" role="dialog" aria-label="Lista de comandos">
+          <div className="modal palette glass" role="dialog" aria-label="Lista de comandos">
             <h2>Lista de comandos</h2>
             {COMMAND_GROUPS.map((g) => (
               <div key={g.group} className="palette-group">
