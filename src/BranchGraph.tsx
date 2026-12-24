@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { PrCorner, PrDetails, type Pr } from "./PrPanel";
+import { WorktreesView } from "./WorktreesView";
 import { useThemeState, type ThemeColors, type TokenKey } from "./themes";
 
 // Grafo estilo B (sprint 4, itens 5 a 9). A main fica no centro, em âmbar, com as mensagens à
@@ -382,6 +383,8 @@ export function BranchGraph({ root, version }: { root: string; version: number }
   const [prOpen, setPrOpen] = useState(false);
   const [stageH, setStageH] = useState(0);
   const [stageW, setStageW] = useState(0);
+  // Grafo de commits ou lista de worktrees (mesma aba, chave no topo).
+  const [sub, setSub] = useState<"grafo" | "worktrees">("grafo");
   // Onde o usuário clicou num commit (em relação ao gráfico) e onde o painel foi posto.
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const [popPos, setPopPos] = useState<{ left: number; top: number } | null>(null);
@@ -535,14 +538,46 @@ export function BranchGraph({ root, version }: { root: string; version: number }
       ? { left: popPos.left, top: popPos.top }
       : { visibility: "hidden" };
 
-  return (
-    <div className="graph-view">
-      <div className="graph-head">
-        <span className="muted small">Branches e commits · {commits.length} de todas as branches</span>
+  const head = (
+    <div className="graph-head">
+      <span className="muted small">
+        {sub === "grafo" ? `Branches e commits · ${commits.length} de todas as branches` : "Worktrees"}
+      </span>
+      <div className="seg" role="tablist" aria-label="Grafo ou worktrees">
+        <button role="tab" aria-selected={sub === "grafo"} className={sub === "grafo" ? "active" : ""} onClick={() => setSub("grafo")}>
+          Grafo
+        </button>
+        <button
+          role="tab"
+          aria-selected={sub === "worktrees"}
+          className={sub === "worktrees" ? "active" : ""}
+          onClick={() => setSub("worktrees")}
+        >
+          Worktrees
+        </button>
+      </div>
+      {sub === "grafo" ? (
         <button onClick={load} disabled={loading}>
           {loading ? "Carregando…" : "Atualizar"}
         </button>
+      ) : (
+        <span />
+      )}
+    </div>
+  );
+
+  if (sub === "worktrees") {
+    return (
+      <div className="graph-view">
+        {head}
+        <WorktreesView root={root} version={version} />
       </div>
+    );
+  }
+
+  return (
+    <div className="graph-view">
+      {head}
 
       {error && <p className="error">Não consegui ler o histórico: {error}</p>}
       {!error && !loading && commits.length === 0 && <p className="muted">Nenhum commit ainda nesta pasta.</p>}
