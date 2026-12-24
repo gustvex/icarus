@@ -1868,16 +1868,78 @@ button.primary:hover:not(:disabled) {
 
 /* ----- Lista de comandos (Cmd+Shift+P) ----- */
 
-.palette {
-  width: min(440px, 92vw);
-  max-height: min(560px, 80vh);
+/* Posição e medidas da tela 08: 700 px, topo em y 95, painel sólido --bg-2. */
+.palette-scrim {
+  place-items: start center;
+  padding-top: 95px;
+}
+
+.modal.palette {
+  width: min(700px, 92vw);
+  max-height: calc(100vh - 95px - 24px);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-2);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.palette-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 18px;
+  flex: none;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+}
+
+.palette-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-strong);
+  font-size: 15px;
+}
+
+.palette-search input:focus,
+.palette-search input:focus-visible {
+  outline: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.palette-search input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.palette-list {
+  flex: 1;
+  min-height: 0;
   overflow: auto;
+  padding: 4px 8px 8px;
 }
 
 .palette-group {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  padding-top: 8px;
+}
+
+.palette-group-title {
+  padding: 4px 10px 6px;
 }
 
 .palette-item {
@@ -1886,17 +1948,42 @@ button.primary:hover:not(:disabled) {
   justify-content: space-between;
   gap: 12px;
   width: 100%;
-  padding: 7px 10px;
+  height: 36px;
+  padding: 0 10px;
   text-align: left;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 6px;
   background: transparent;
   box-shadow: none;
+  color: var(--text);
+  font-size: 14px;
 }
 
-.palette-item:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.06);
+.palette-item:hover:not(:disabled),
+.palette-item.active {
+  background: var(--bg-3);
   border-color: transparent;
+  color: var(--text-strong);
+}
+
+.palette-item kbd {
+  color: var(--text-2);
+  font-size: 11px;
+}
+
+.palette-empty {
+  margin: 0;
+  padding: 18px 10px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.palette-foot {
+  flex: none;
+  padding: 10px 18px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
 }
 
 kbd {
@@ -2106,12 +2193,35 @@ kbd {
 }
 
 /* Git > Status em frases legíveis (sem caixa monoespaçada) */
-.git-status .git-summary { margin: 4px 0 10px; line-height: 1.5; }
-.git-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.git-files li { display: grid; grid-template-columns: 96px 1fr auto; gap: 8px; align-items: baseline; font-size: 13px; }
-.git-code { color: var(--text-2); }
+/* Painel Git: cartão de estado, arquivos agrupados e caixa de commit (itens 11 a 15). */
+.git-status { display: grid; gap: 14px; }
+.git-state {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  gap: 10px;
+  align-items: start;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-2);
+}
+.git-state p { margin: 0; }
+.git-status .git-summary { font-size: 14px; color: var(--text-strong); line-height: 1.4; }
+.git-raw-toggle { padding: 0; border: 0; background: none; color: var(--text-2); font-size: 12px; text-decoration: underline; }
+.git-group { display: grid; gap: 6px; }
+.git-group .section-title { margin-bottom: 0; }
+.git-group > p { margin: 0; }
+.git-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.git-files li { display: grid; grid-template-columns: 16px 1fr auto; gap: 8px; align-items: center; min-height: 30px; font-size: 13px; }
+.git-files .design-icon { color: var(--text-2); }
 .git-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .git-staged { font-size: 11px; }
+.git-commit { display: grid; gap: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
+.git-commit textarea { min-height: 64px; border-radius: 8px; resize: vertical; }
+.git-commit button { width: 100%; }
+.git-commit .git-commit-main { height: 40px; font-size: 14px; font-weight: 600; }
+.git-commit .git-push { height: 36px; font-size: 13px; }
+.git-commit p { margin: 0; }
 /* Vidro nas superfícies flutuantes (detalhe do PR, Ajustes, modelo do terminal, uso do Claude).
    Usa só variáveis do tema: a cor de base vem de --bg-1, então funciona com qualquer tema.
    Ficam no fim do arquivo para vencer as regras de cada superfície. */

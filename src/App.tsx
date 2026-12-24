@@ -18,7 +18,8 @@ import { useThemeState } from "./themes";
 import { IcarusMark } from "./Brand";
 import { Welcome } from "./Welcome";
 import { Icon } from "./Icons";
-import { COMMAND_GROUPS, SHORTCUTS, isShortcut, tooltip, type CommandId } from "./commands";
+import { SHORTCUTS, isShortcut, tooltip, type CommandId } from "./commands";
+import { CommandPalette } from "./CommandPalette";
 import "./App.css";
 
 type OpenFile = { path: string; name: string; content: string; saved: string };
@@ -675,24 +676,7 @@ export default function App() {
       </div>
 
       {themesOpen && <ThemesScreen onClose={() => setThemesOpen(false)} />}
-      {palette && (
-        <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && setPalette(false)}>
-          <div className="modal palette glass" role="dialog" aria-label="Lista de comandos">
-            <h2>Lista de comandos</h2>
-            {COMMAND_GROUPS.map((g) => (
-              <div key={g.group} className="palette-group">
-                <div className="section-title">{g.group}</div>
-                {g.items.map((c) => (
-                  <button key={c.id} className="palette-item" onClick={() => runCommand(c.id)}>
-                    <span>{c.label}</span>
-                    {c.shortcut && <kbd>{c.shortcut}</kbd>}
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {palette && <CommandPalette onRun={runCommand} onClose={() => setPalette(false)} />}
 
       <footer className="statusbar glass">
         <span className="statusbar-text">{status}</span>

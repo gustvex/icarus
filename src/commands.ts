@@ -47,14 +47,8 @@ export const COMMAND_GROUPS: CommandGroup[] = [
     items: [
       { id: "openFolder", label: "Abrir pasta" },
       { id: "save", label: "Salvar arquivo aberto", shortcut: SHORTCUTS.save },
-    ],
-  },
-  {
-    group: "Terminal",
-    items: [
       { id: "newTerminal", label: "Novo terminal", shortcut: SHORTCUTS.newTerminal },
       { id: "newTerminalChoice", label: "Novo terminal com outra escolha..." },
-      { id: "viewTerminals", label: "Mostrar terminais" },
     ],
   },
   {
@@ -62,18 +56,18 @@ export const COMMAND_GROUPS: CommandGroup[] = [
     items: [{ id: "panelGit", label: "Abrir painel Git" }],
   },
   {
-    group: "PRs",
+    group: "Pull requests",
     items: [{ id: "focusPrs", label: "Ir para Pull requests" }],
   },
   {
-    group: "Janela",
+    group: "Exibir",
     items: [
       { id: "viewEditor", label: "Mostrar editor" },
       { id: "viewGraph", label: "Mostrar grafo" },
+      { id: "viewTerminals", label: "Mostrar terminais" },
       { id: "panelClaude", label: "Abrir painel Claude" },
-      { id: "settings", label: "Ajustes de perguntas ao abrir terminal" },
       { id: "themes", label: "Temas..." },
-      { id: "palette", label: "Lista de comandos", shortcut: SHORTCUTS.palette },
+      { id: "settings", label: "Ajustes de perguntas ao abrir terminal" },
     ],
   },
 ];

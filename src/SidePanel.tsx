@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { UsageCard } from "./UsagePanel";
+import { DesignIcon } from "./DesignIcon";
 
 type ActiveFile = { path: string; name: string; content: string };
 
@@ -100,7 +101,7 @@ export function parseGitStatus(text: string) {
     .filter((l) => l.trim().length > 0)
     .map((l) => ({ code: l.slice(0, 2), path: l.slice(3), staged: l[0] !== " " && l[0] !== "?" }));
 
-  return { branch: branch || "(sem branch)", sync, files };
+  return { branch: branch || "(sem branch)", sync, upstream, files };
 }
 
 function fileLabel(code: string): string {
@@ -112,29 +113,111 @@ function fileLabel(code: string): string {
   return "Modificado";
 }
 
+type FileKind = "modificado" | "novo" | "apagado";
+
+/** Agrupa o arquivo em Modificados, Novos ou Removidos (conflito e renomeado ficam em Modificados). */
+function kindOf(code: string): FileKind {
+  const label = fileLabel(code);
+  if (label === "Novo" || label === "Não rastreado") return "novo";
+  if (label === "Excluído") return "apagado";
+  return "modificado";
+}
+
+const KIND_ICON: Record<FileKind, "git-modificado" | "git-novo" | "git-apagado"> = {
+  modificado: "git-modificado",
+  novo: "git-novo",
+  apagado: "git-apagado",
+};
+
+const GROUPS: { kind: FileKind; title: string; empty: string }[] = [
+  { kind: "modificado", title: "MODIFICADOS", empty: "Nenhum arquivo modificado." },
+  { kind: "novo", title: "NOVOS", empty: "Nenhum arquivo novo." },
+  { kind: "apagado", title: "REMOVIDOS", empty: "Nenhum arquivo removido." },
+];
+
 function GitStatusView({ text }: { text: string }) {
   const s = parseGitStatus(text);
+  const [raw, setRaw] = useState(false);
+  const [message, setMessage] = useState("");
+  const inSync = s.upstream !== null && s.sync === `em dia com ${s.upstream}`;
+  const total = s.files.length;
+  const commitLabel = `Commitar ${total} ${total === 1 ? "arquivo" : "arquivos"}`;
+
   return (
     <div className="git-status">
-      <p className="git-summary">
-        <strong>{s.branch}</strong>, {s.sync}
-      </p>
-      {s.files.length === 0 ? (
-        <p className="muted">Nenhum arquivo alterado.</p>
+      <div className="git-state">
+        <DesignIcon name={inSync ? "ok" : "aviso"} size={20} />
+        <div>
+          <p className="git-summary">
+            {inSync ? `Sincronizado com ${s.upstream}` : s.sync}
+          </p>
+          <p className="muted small">Branch {s.branch}</p>
+        </div>
+        <button type="button" className="link-button git-raw-toggle" onClick={() => setRaw((v) => !v)}>
+          {raw ? "Ocultar saída bruta" : "Ver saída bruta"}
+        </button>
+      </div>
+
+      {raw && <pre className="output">{text}</pre>}
+
+      {total === 0 ? (
+        <p className="muted small">Nenhum arquivo alterado.</p>
       ) : (
-        <>
-          <div className="section-title">Arquivos alterados · {s.files.length}</div>
-          <ul className="git-files">
-            {s.files.map((f) => (
-              <li key={f.path + f.code}>
-                <span className="git-code">{fileLabel(f.code)}</span>
-                <span className="git-path">{f.path}</span>
-                {f.staged && <span className="git-staged muted small">preparado</span>}
-              </li>
-            ))}
-          </ul>
-        </>
+        GROUPS.map((g) => {
+          const items = s.files.filter((f) => kindOf(f.code) === g.kind);
+          return (
+            <section key={g.kind} className="git-group">
+              <div className="section-title">
+                {g.title} · {items.length}
+              </div>
+              {items.length === 0 ? (
+                <p className="muted small">{g.empty}</p>
+              ) : (
+                <ul className="git-files">
+                  {items.map((f) => (
+                    <li key={f.path + f.code}>
+                      <DesignIcon name={KIND_ICON[g.kind]} size={16} />
+                      <span className="git-path">{f.path}</span>
+                      {f.staged && <span className="git-staged muted small">preparado</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          );
+        })
       )}
+
+      <div className="git-commit">
+        <textarea
+          rows={2}
+          placeholder="Mensagem do commit"
+          aria-label="Mensagem do commit"
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+        />
+        <button type="button" className="git-commit-main" disabled>
+          {commitLabel}
+        </button>
+        <button type="button" className="git-push" disabled>
+          {s.upstream ? `Enviar para ${s.upstream}` : "Enviar"}
+        </button>
+        <p className="muted small">Commit e envio ainda não estão ligados neste painel.</p>
+      </div>
+    </div>
+  );
+}
+
+function GitError({ title, text }: { title: string; text: string }) {
+  const [raw, setRaw] = useState(false);
+  return (
+    <div className="git-status">
+      <div className="section-title">{title}</div>
+      <p className="muted small">Não foi possível ler o Git desta pasta.</p>
+      <button type="button" className="link-button git-raw-toggle" onClick={() => setRaw((v) => !v)}>
+        {raw ? "Ocultar saída bruta" : "Ver saída bruta"}
+      </button>
+      {raw && <pre className="output">{text}</pre>}
     </div>
   );
 }
@@ -198,13 +281,15 @@ function GitView({
           <div className="section-title">{output.title}</div>
           <GitStatusView text={output.text} />
         </>
+      ) : output?.error ? (
+        <GitError title={output.title} text={output.text} />
       ) : output ? (
         <>
           <div className="section-title">{output.title}</div>
           <pre className="output">{output.text}</pre>
         </>
       ) : (
-        <p className="muted">Escolha uma visão acima.</p>
+        <p className="muted small">Lendo o Git…</p>
       )}
     </div>
   );
