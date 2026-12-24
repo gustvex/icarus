@@ -1,0 +1,103 @@
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { COMMAND_GROUPS, rotuloAtalho, type Command, type CommandGroup, type CommandId } from "./commands";
+import { Botao, Campo, Modal } from "./ui";
+
+// Tira acento e caixa para a busca: "saudacao" acha "Saudação".
+function semAcento(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+/** Filtra os comandos pelo texto digitado e descarta grupos vazios. */
+export function filtrarComandos(groups: CommandGroup[], busca: string): CommandGroup[] {
+  const q = semAcento(busca.trim());
+  if (!q) return groups;
+  return groups
+    .map((g) => ({ group: g.group, items: g.items.filter((c) => semAcento(c.label).includes(q)) }))
+    .filter((g) => g.items.length > 0);
+}
+
+/** Lista de comandos (Cmd+Shift+P): busca no topo, grupos, teclado. Tela 08 do design v1. */
+export function CommandPalette({
+  onRun,
+  onClose,
+}: {
+  onRun: (id: CommandId) => void;
+  onClose: () => void;
+}) {
+  const [busca, setBusca] = useState("");
+  const [sel, setSel] = useState(0);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const groups = useMemo(() => filtrarComandos(COMMAND_GROUPS, busca), [busca]);
+  const plano: Command[] = useMemo(() => groups.flatMap((g) => g.items), [groups]);
+
+  // Volta para o primeiro resultado sempre que a busca muda.
+  useEffect(() => setSel(0), [busca]);
+
+  // Mantém o item selecionado visível ao navegar com as setas.
+  useEffect(() => {
+    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [sel]);
+
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setSel((i) => Math.min(i + 1, plano.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setSel((i) => Math.max(i - 1, 0));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const c = plano[sel];
+      if (c) onRun(c.id);
+    }
+  };
+
+  return (
+    <Modal aberto titulo="Comandos" largura="g" onFechar={onClose}>
+      <div className="palette" onKeyDown={onKey}>
+        <Campo
+          rotulo="Buscar comando"
+          rotuloOculto
+          busca
+          data-autofocus
+          autoFocus
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder="Digite um comando…"
+          spellCheck={false}
+        />
+
+        <div className="palette-list" role="listbox" aria-label="Comandos" ref={listRef}>
+          {groups.map((g) => (
+            <div key={g.group} className="palette-group" role="group" aria-label={g.group}>
+              <div className="section-title palette-group-title">{g.group}</div>
+              {g.items.map((c) => {
+                const i = plano.indexOf(c);
+                const ativo = i === sel;
+                return (
+                  <Botao
+                    key={c.id}
+                    variante="fantasma"
+                    bloco
+                    role="option"
+                    aria-selected={ativo}
+                    className={`palette-item${ativo ? " ui-ativo" : ""}`}
+                    onMouseEnter={() => setSel(i)}
+                    onFocus={() => setSel(i)}
+                    onClick={() => onRun(c.id)}
+                  >
+                    <span>{c.label}</span>
+                    {c.shortcut && <kbd>{rotuloAtalho(c.shortcut)}</kbd>}
+                  </Botao>
+                );
+              })}
+            </div>
+          ))}
+          {plano.length === 0 && <p className="palette-empty">Nenhum comando com “{busca}”.</p>}
+        </div>
+
+        <p className="ui-nota palette-foot">↑↓ navegar · Enter executar · Esc fechar</p>
+      </div>
+    </Modal>
+  );
+}

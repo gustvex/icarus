@@ -1,0 +1,237 @@
+/* Painel Git da coluna direita. Componentes vêm de src/ui; aqui só o desenho próprio do painel. */
+
+.gp {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 2px 2px 12px;
+  color: var(--neo-texto);
+  font-size: var(--ui-texto);
+}
+
+.gp-titulo {
+  margin: 0;
+  padding: 0 4px;
+  font-size: var(--ui-texto);
+  font-weight: 600;
+  color: var(--neo-texto);
+}
+
+/* Branch atual, estado e nome remoto, um por linha. */
+.gp-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 4px;
+  font-size: var(--ui-texto-p);
+  color: var(--neo-texto-2);
+}
+.gp-sub-branch {
+  font-size: var(--ui-texto);
+  font-weight: 600;
+  color: var(--neo-texto);
+}
+
+/* Sinais: só verde e vermelho. */
+.gp .sinal-ok {
+  color: var(--success);
+  font-weight: 600;
+}
+.gp .sinal-erro {
+  color: var(--error);
+  font-weight: 600;
+}
+
+/* Barra afundada com trechos de cor. */
+.gp-barra {
+  display: flex;
+  height: 8px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--neo-r-trilho-progresso);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-afundado);
+}
+.gp-barra span {
+  display: block;
+  height: 100%;
+  transition: width 200ms ease;
+}
+
+/* Status: anel + resumo por grupo. */
+.gp-status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.gp-anel-wrap {
+  position: relative;
+  flex: 0 0 96px;
+  width: 96px;
+  height: 96px;
+}
+.gp-anel {
+  width: 96px;
+  height: 96px;
+  display: block;
+}
+.gp-anel-centro {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+}
+.gp-anel-centro strong {
+  font-size: var(--ui-numero);
+  color: var(--neo-texto);
+}
+.gp-anel-centro span {
+  font-size: var(--ui-texto-p);
+  color: var(--neo-texto-2);
+}
+.gp-resumo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gp-resumo li {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.gp-resumo li > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: var(--ui-texto-p);
+  color: var(--neo-texto-2);
+}
+.gp-resumo b {
+  color: var(--neo-texto);
+  font-weight: 600;
+}
+
+/* Cartões que só guardam listas: menos espaço interno, as linhas já têm o seu. */
+.ui-cartao.gp-lista {
+  padding: 6px 4px;
+}
+
+/* Selos M, A, D. */
+.gp-selo {
+  flex: 0 0 var(--ui-alt-p);
+  width: var(--ui-alt-p);
+  height: var(--ui-alt-p);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--neo-r-chip-letra);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-elevado-pequeno);
+  font-size: var(--ui-texto-p);
+  font-weight: 700;
+  color: var(--neo-texto);
+}
+.gp-selo-a {
+  color: var(--success);
+}
+.gp-selo-d {
+  color: var(--error);
+}
+
+.gp-commit {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 2px;
+}
+
+.ui-botao.gp-cabecalho {
+  justify-content: flex-start;
+}
+
+.gp-bolinha {
+  flex: 0 0 10px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+/* Histórico: o cartão da árvore (o desenho está em ArvoreGit). */
+.ui-cartao.gp-historico {
+  padding: 10px 0;
+}
+/* Diff. */
+.gp-totais {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gp-cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+  font-size: var(--ui-texto-p);
+  color: var(--neo-texto-2);
+}
+.gp-numeros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.gp-numeros strong {
+  font-size: var(--ui-numero);
+  font-weight: 700;
+}
+.gp-numeros span {
+  font-size: var(--ui-texto-p);
+  color: var(--neo-texto-2);
+}
+.gp-diffs {
+  margin: 0;
+  padding: 0 8px;
+  list-style: none;
+}
+.gp-diff-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 0;
+}
+.gp-diff-texto {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.gp-linha-texto {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+.gp-nome-arq {
+  font-size: var(--ui-texto);
+}
+.gp-pasta {
+  font-size: var(--ui-texto-p);
+  color: var(--neo-texto-2);
+}
+.gp-contagem {
+  flex: 0 0 auto;
+  font-size: var(--ui-texto-p);
+  font-variant-numeric: tabular-nums;
+}
+.gp-diff-item .gp-barra {
+  flex: 0 0 100%;
+}

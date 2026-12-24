@@ -1,26 +1,28 @@
 import { useEffect, useRef } from "react";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { MODELS, type Place } from "./Terminals";
+import { PRESETS } from "./claudeOptions";
+import { currentTheme, terminalTheme } from "./themes";
+import { Modal } from "./ui";
+import "./Terminais.css";
 
-// Modo "perguntas no terminal": as perguntas aparecem numa janela de terminal,
-// e você responde digitando. Não abre o Claude Code até as três respostas estarem certas.
-// Não é um processo real: é só uma tela que lê o que você digita.
+// Seletor do "+" (modo "perguntas no terminal"): uma lista com 4 opções.
+// Setas ↑ ↓ movem a linha destacada, Enter abre, Esc cancela.
+// Não é um processo real: é só uma tela que lê as teclas.
 
 type Props = {
-  onDone: (model: string, place: Place) => void;
+  onDone: (model: string, effort: string) => void;
   onCancel: () => void;
 };
 
-const CYAN = "\x1b[36m";
 const DIM = "\x1b[90m";
 const BOLD = "\x1b[1m";
 const RESET = "\x1b[0m";
-const RED = "\x1b[31m";
+const REVERSE = "\x1b[7m";
 
 export function TerminalChooser({ onDone, onCancel }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  // Callbacks em ref: o terminal não deve ser recriado (e a conversa apagada) a cada render.
+  // Callbacks em ref: o terminal não deve ser recriado a cada render.
   const cbRef = useRef({ onDone, onCancel });
   cbRef.current = { onDone, onCancel };
 
@@ -28,90 +30,61 @@ export function TerminalChooser({ onDone, onCancel }: Props) {
     const host = hostRef.current;
     if (!host) return;
 
+    // Mesmo fundo do modal. O xterm precisa de um valor literal, então lê a variável do tema.
+    const tema = terminalTheme(currentTheme().colors);
+    const solido = getComputedStyle(host).getPropertyValue("--neo-cartao").trim() || tema.background;
     const term = new Terminal({
-      cursorBlink: true,
+      cursorBlink: false,
       fontFamily: 'ui-monospace, Menlo, "SF Mono", monospace',
       fontSize: 13,
-      theme: { background: "#16181d", foreground: "#d7dae0", cursor: "#7aa2f7", selectionBackground: "#3a4150" },
+      // Do tamanho do conteúdo: título, linha vazia e as opções.
+      cols: 52,
+      rows: PRESETS.length + 2,
+      theme: { ...tema, background: solido, cursorAccent: solido },
     });
     term.open(host);
     term.focus();
 
-    // Estado da conversa, guardado fora do React para o handler de teclas.
-    const st = { step: 0, line: "", model: "" as string, lastError: false };
+    // Estado da escolha, guardado fora do React para o handler de teclas. A primeira opção é a padrão.
+    const st = { index: 0, done: false };
 
-    const write = (s: string) => term.write(s.replace(/\n/g, "\r\n"));
-
-    const ask = () => {
-      if (st.step === 0) {
-        write(`${BOLD}Abrir um terminal com o Claude Code?${RESET} ${DIM}(s/n)${RESET}\n`);
-      } else if (st.step === 1) {
-        write(`\n${BOLD}Qual modelo?${RESET} ${DIM}Digite o número.${RESET}\n`);
-        MODELS.forEach((m, i) => write(`  ${CYAN}${i + 1}${RESET}  ${m.name}  ${DIM}${m.id}${RESET}\n`));
-      } else {
-        write(`\n${BOLD}Onde abrir?${RESET} ${DIM}Digite o número.${RESET}\n`);
-        write(`  ${CYAN}1${RESET}  Nova aba (terminais em pontinhos)\n`);
-        write(`  ${CYAN}2${RESET}  Painel embaixo (como o VS Code)\n`);
-      }
-      write(`${CYAN}›${RESET} `);
-    };
-
-    const fail = (msg: string) => {
-      write(`${RED}${msg}${RESET}\n`);
-      ask();
-    };
-
-    const submit = () => {
-      if (st.step === 3) return; // já respondeu tudo
-      const answer = st.line.trim().toLowerCase();
-      st.line = "";
-      write("\n");
-      if (st.step === 0) {
-        if (answer === "s" || answer === "sim") {
-          st.step = 1;
-          return ask();
+    // Redesenha a tela inteira a cada tecla: simples e sem resíduos de linhas anteriores.
+    const draw = () => {
+      // Sem cursor: nada é digitado aqui.
+      let out = "\x1b[?25l\x1b[2J\x1b[H";
+      out += `${BOLD}Abrir com${RESET} ${DIM}· ↑ ↓ escolhem · Enter abre · Esc cancela${RESET}\r\n\r\n`;
+      PRESETS.forEach((p, i) => {
+        const tag = i === 0 ? `  ${DIM}predefinido${RESET}` : "";
+        if (i === st.index) {
+          out += `${REVERSE}  ${p.label}  ${RESET}${tag}\r\n`;
+        } else {
+          out += `  ${p.label}${tag}\r\n`;
         }
-        if (answer === "n" || answer === "não" || answer === "nao") return cbRef.current.onCancel();
-        return fail("Digite s para continuar ou n para cancelar.");
-      }
-      if (st.step === 1) {
-        const idx = Number(answer) - 1;
-        if (!Number.isInteger(idx) || idx < 0 || idx >= MODELS.length) {
-          return fail(`Digite um número de 1 a ${MODELS.length}.`);
-        }
-        st.model = MODELS[idx].id;
-        st.step = 2;
-        return ask();
-      }
-      if (answer === "1" || answer === "2") {
-        st.step = 3;
-        cbRef.current.onDone(st.model, answer === "1" ? "tab" : "bottom");
-        return;
-      }
-      fail("Digite 1 para nova aba ou 2 para o painel embaixo.");
+      });
+      // Sem a última quebra de linha, para a tela não rolar.
+      term.write(out.slice(0, -2));
     };
 
     const input = term.onData((data) => {
-      // Esc sozinho cancela; setas e outras teclas começam com Esc e são ignoradas.
+      if (st.done) return;
+      // Esc sozinho (sem sequência depois) cancela.
       if (data === "\x1b") return cbRef.current.onCancel();
-      for (const ch of data) {
-        if (st.step === 3) return;
-        if (ch === "\r" || ch === "\n") {
-          submit();
-        } else if (ch === "\x7f") {
-          if (st.line.length) {
-            st.line = st.line.slice(0, -1);
-            write("\b \b");
-          }
-        } else if (ch >= " ") {
-          st.line += ch;
-          write(ch);
-        }
+      if (data === "\x1b[A" || data === "\x1bOA") {
+        st.index = (st.index - 1 + PRESETS.length) % PRESETS.length;
+        return draw();
+      }
+      if (data === "\x1b[B" || data === "\x1bOB") {
+        st.index = (st.index + 1) % PRESETS.length;
+        return draw();
+      }
+      if (data === "\r" || data === "\n") {
+        const p = PRESETS[st.index];
+        st.done = true;
+        cbRef.current.onDone(p.model, p.effort);
       }
     });
 
-    write(`${BOLD}minicode${RESET} ${DIM}· Esc cancela a qualquer momento${RESET}\n\n`);
-    ask();
+    draw();
 
     return () => {
       input.dispose();
@@ -120,16 +93,8 @@ export function TerminalChooser({ onDone, onCancel }: Props) {
   }, []);
 
   return (
-    <div className="scrim chooser-scrim" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <div className="chooser glass">
-        <div className="chooser-head">
-          <span className="muted small">Novo terminal · responda no teclado</span>
-          <button className="pill-close" onClick={onCancel} aria-label="Cancelar">
-            ×
-          </button>
-        </div>
-        <div className="chooser-term" ref={hostRef} />
-      </div>
-    </div>
+    <Modal aberto titulo="Novo terminal" onFechar={onCancel}>
+      <div className="chooser-term" ref={hostRef} />
+    </Modal>
   );
 }

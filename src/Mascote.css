@@ -1,0 +1,134 @@
+/* Animação dos mascotes (design-v2/animacao/index.html). Valores em px reais: --k converte para unidades do viewBox (96). */
+
+.mascote {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+/* Expressões: só uma aparece por estado. */
+.mascote .olhos-feliz,
+.mascote .olhos-erro {
+  display: none;
+}
+.mascote[data-estado="concluido"] .olhos-normal,
+.mascote[data-estado="erro"] .olhos-normal {
+  display: none;
+}
+.mascote[data-estado="concluido"] .olhos-feliz {
+  display: inline;
+}
+.mascote[data-estado="erro"] .olhos-erro {
+  display: inline;
+}
+
+/* Parado: flutua 2,5 px em 4 s. Trabalhando: mais rápido. */
+.mascote[data-estado="parado"] .corpo,
+.mascote[data-estado="trabalhando"] .corpo {
+  animation: mascote-flutua 4s ease-in-out infinite;
+}
+.mascote[data-estado="trabalhando"] .corpo {
+  animation-duration: 2.2s;
+}
+/* Concluído: pula 1 vez. Erro: treme 3 vezes. */
+.mascote[data-estado="concluido"] .corpo {
+  animation: mascote-pula 1.2s ease-out 1;
+}
+.mascote[data-estado="erro"] .corpo {
+  animation: mascote-treme 0.5s ease-in-out 3;
+}
+
+@keyframes mascote-flutua {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(calc(var(--k) * -2.5px));
+  }
+}
+@keyframes mascote-pula {
+  0% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(calc(var(--k) * -5px));
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes mascote-treme {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(calc(var(--k) * -2px));
+  }
+  75% {
+    transform: translateX(calc(var(--k) * 2px));
+  }
+}
+
+/* Trabalhando: os olhos vão de um lado ao outro, ±2,5 px em 2,4 s. */
+.mascote[data-estado="trabalhando"] .olhos-normal {
+  animation: mascote-olhar 2.4s ease-in-out infinite;
+}
+@keyframes mascote-olhar {
+  0%,
+  100% {
+    transform: translateX(calc(var(--k) * -2.5px));
+  }
+  50% {
+    transform: translateX(calc(var(--k) * 2.5px));
+  }
+}
+
+/* Piscar: 1 vez por ciclo de 5 a 8 s (ciclo e atraso sorteados em cada mascote). */
+.mascote .piscada {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascote-piscar var(--ciclo, 6.5s) infinite;
+  animation-delay: var(--atraso, 0s);
+}
+@keyframes mascote-piscar {
+  0% {
+    transform: scaleY(1);
+  }
+  1% {
+    transform: scaleY(0.12);
+  }
+  2.2%,
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+/* Brilho lento que passa pelo corpo metálico: ciclo de 7 s, com atraso de 1,5 s. */
+.mascote .brilho {
+  transform: translateX(0) skewX(-18deg);
+}
+.mascote[data-variante="metal"] .brilho {
+  animation: mascote-brilho 7s ease-in-out infinite 1.5s;
+}
+@keyframes mascote-brilho {
+  0% {
+    transform: translateX(0) skewX(-18deg);
+  }
+  60%,
+  100% {
+    transform: translateX(90px) skewX(-18deg);
+  }
+}
+
+/* Movimento reduzido: nada se mexe nem pisca. A expressão do estado continua visível (é troca de grupo, não animação). */
+@media (prefers-reduced-motion: reduce) {
+  .mascote,
+  .mascote * {
+    animation: none !important;
+  }
+  .mascote .brilho {
+    display: none;
+  }
+}

@@ -1,0 +1,51 @@
+/* Barra de arquivos recolhível (design v3, telas 12 e 12b): aberta com a largura da coluna (280 px por padrão),
+   recolhida com 48 px só com ícones. */
+
+.sidebar {
+  background: var(--bg-neo);
+  border-radius: var(--neo-r-coluna);
+  box-shadow: var(--neo-sombra-coluna);
+}
+
+/* Faixa do topo: título "Arquivos" à esquerda e o botão de recolher/abrir à direita. */
+.sidebar-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: var(--alt-cabecalho);
+  padding: 0 8px;
+}
+
+.sidebar-top .pane-title {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+.sidebar.collapsed .sidebar-top {
+  justify-content: center;
+  padding: 0;
+}
+
+/* Com a barra recolhida, a divisória some e não arrasta. A coluna da grade continua existindo. */
+.col-split.col-split-off {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Lista de arquivos: direto no cartão da coluna. Ocupa o resto da barra. */
+.sidebar .files-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 6px;
+  overflow: hidden;
+}
+
+.sidebar .files-pane .tree {
+  flex: 1;
+  min-height: 0;
+}

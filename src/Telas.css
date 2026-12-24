@@ -1,0 +1,885 @@
+/* Telas do Dev Icarus: barra superior, rodapé e Ajustes, seletor de visões, abas, árvore de arquivos,
+   Grafo, Worktrees, Comandos e Temas. Cores e raios só pelos tokens (tema e neo.css); tamanhos pela
+   escala de src/ui/escala.css. */
+
+:root {
+  --fonte-mono: ui-monospace, Menlo, "SF Mono", monospace;
+}
+
+/* ----- Faixa única do topo e barra de estado ----- */
+
+/* É também a barra de título (titleBarStyle Overlay): os botões do macOS ficam sobre o começo dela,
+   centrados em 26 px (trafficLightPosition no tauri.conf.json). As colunas das pontas são iguais, então
+   o menu fica no centro da janela. */
+.topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  flex: none;
+  align-items: center;
+  column-gap: var(--neo-vao);
+  height: var(--alt-cabecalho);
+  padding: 0 var(--neo-vao);
+  background: var(--bg-neo);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.topbar-inicio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 78px; /* botões do macOS (terminam em 76 px) */
+}
+
+/* Logo e "Abrir pasta" não encolhem; nome da pasta e branch dividem o que sobra (FaixaPasta). */
+.topbar-inicio > :not(.topbar-pasta) {
+  flex: none;
+}
+
+.topbar-pasta {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Em tela cheia os botões do macOS somem. */
+.topbar-cheia .topbar-inicio {
+  padding-left: 8px;
+}
+
+.view-switch {
+  display: flex;
+  grid-column: 2;
+  width: 380px;
+}
+
+.view-switch > * {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 1099px) {
+  .view-switch {
+    width: 260px;
+  }
+}
+
+.root-name,
+.root-branch {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.root-branch-fixa {
+  flex: none;
+}
+
+.root-branch-icone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ui-alt-p);
+  height: var(--ui-alt-p);
+  border-radius: var(--neo-r-chip);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+.statusbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: var(--ui-alt-p);
+  padding: 0 calc(var(--neo-vao) * 2);
+  background: var(--bg-neo);
+  color: var(--text-muted);
+  font-size: var(--ui-texto-p);
+  white-space: nowrap;
+}
+
+.statusbar-text {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* ----- Rodapé: Comandos, Novo terminal e Ajustes ----- */
+
+.sidebar-foot {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding: 6px 0 10px;
+}
+
+.sidebar-foot.compact {
+  flex-direction: column;
+}
+
+.sidebar-foot .ui-botao[aria-expanded="true"] {
+  color: var(--accent);
+  box-shadow: var(--neo-afundado);
+}
+
+/* Aba Grafo em tela cheia: os três botões ficam no canto inferior esquerdo. */
+.graph-foot {
+  align-self: flex-start;
+  margin-top: 0;
+  padding: 6px 14px 10px;
+}
+
+.ajustes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ajustes-titulo {
+  color: var(--neo-texto-2);
+  font-size: var(--ui-texto-p);
+}
+
+/* ----- Abas dos arquivos: a mesma pílula do menu principal ----- */
+
+.abas {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-width: 0;
+  height: var(--alt-cabecalho);
+  padding: 0 10px;
+}
+
+.abas-trilho {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  height: var(--ui-alt-g);
+  padding: 0 6px;
+  border-radius: var(--neo-r-pilula);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-elevado-pequeno);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.aba {
+  display: flex;
+  flex: none;
+  align-items: center;
+  max-width: min(260px, 100%);
+  height: 32px;
+  border-radius: var(--neo-r-pilula);
+}
+
+.aba-ativa {
+  box-shadow: var(--neo-afundado);
+}
+
+.aba > .ui-dica-ancora {
+  flex: 0 1 auto;
+}
+
+.aba .ui-botao.aba-nome {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.aba-suja,
+.aba .aba-fechar {
+  flex: none;
+}
+
+.aba .ui-botao {
+  border-radius: var(--neo-r-pilula);
+  background: transparent;
+  box-shadow: none;
+  color: var(--neo-texto-2);
+}
+
+.aba .ui-botao:hover:not(:disabled) {
+  color: var(--neo-texto);
+}
+
+.aba-ativa .ui-botao.aba-nome {
+  color: var(--accent);
+}
+
+.aba .ui-botao:focus-visible {
+  outline-offset: -2px; /* por dentro: o trilho rola e cortaria o contorno externo */
+}
+
+/* ----- Árvore de arquivos ----- */
+
+.ui-botao.tree-row {
+  position: relative;
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  height: var(--ui-alt-p);
+  padding-right: 8px;
+  border-radius: var(--neo-r-item-menu);
+  color: var(--text);
+  font-size: var(--ui-texto);
+  text-align: left;
+}
+
+.ui-botao.tree-row.folder {
+  font-weight: 500;
+}
+
+.ui-botao.tree-row.ui-ativo {
+  color: var(--accent);
+}
+
+.tree-marca {
+  flex: none;
+  font-weight: 600;
+}
+
+.tree-row.git-new .tree-name {
+  color: var(--success);
+}
+
+.tree-row.git-del .tree-name {
+  color: var(--error);
+}
+
+/* ----- Lista de comandos ----- */
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: min(520px, calc(100vh - 130px));
+}
+
+.palette-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px;
+}
+
+.palette-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 8px;
+}
+
+.palette-group-title {
+  padding: 4px 10px 6px;
+}
+
+.ui-botao.palette-item {
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+}
+
+.palette-empty {
+  margin: 0;
+  padding: 18px 10px;
+  color: var(--text-muted);
+}
+
+.palette-foot {
+  flex: none;
+}
+
+/* ----- Temas ----- */
+
+.themes-body {
+  display: grid;
+  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+  gap: 14px;
+  height: min(520px, calc(100vh - 170px));
+  margin-top: 8px;
+}
+
+.theme-list,
+.theme-detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  /* Respiro interno: a sombra dos cartões não corta nas bordas. O pé de 32 px é a faixa que esmaece,
+     então no fim da rolagem o último item aparece inteiro. */
+  padding: 8px 10px 32px 8px;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+}
+
+.theme-list {
+  gap: 14px;
+}
+
+.theme-detail {
+  gap: 10px;
+}
+
+.theme-list > *,
+.theme-detail > * {
+  flex: none;
+}
+
+.theme-group {
+  display: grid;
+  gap: 6px;
+}
+
+.theme-swatch {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: 64px;
+  height: var(--ui-alt-p);
+  padding: 0 6px;
+  border: 1px solid;
+  border-radius: var(--neo-r-chip-letra);
+}
+
+.theme-swatch i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+.theme-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.theme-nome {
+  flex: 1 1 160px;
+}
+
+.contrast-warn {
+  padding: 10px 12px;
+  border-radius: var(--neo-r-card);
+  box-shadow: var(--neo-afundado);
+  color: var(--warning);
+  font-size: var(--ui-texto-p);
+}
+
+.contrast-warn ul {
+  display: grid;
+  gap: 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  color: var(--text);
+  list-style: none;
+}
+
+.contrast-warn li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.token-table,
+.token-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.token-table {
+  gap: 10px;
+}
+
+.token-group {
+  gap: 8px;
+}
+
+.token-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 108px 36px 56px;
+  align-items: center;
+  gap: 8px;
+}
+
+.token-sample,
+.token-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: var(--ui-alt-p);
+  border: 1px solid var(--border);
+  border-radius: var(--neo-r-chip-letra);
+  font-weight: 600;
+}
+
+.token-label {
+  color: var(--text);
+  font-size: var(--ui-texto-p);
+}
+
+.token-hex .ui-campo {
+  font-family: var(--fonte-mono);
+}
+
+.token-cor {
+  width: 36px;
+  height: var(--ui-alt-p);
+  padding: 0;
+  border: 0;
+  border-radius: var(--neo-r-chip-letra);
+  background: transparent;
+  cursor: pointer;
+}
+
+.token-ratio {
+  color: var(--text-muted);
+  font-family: var(--fonte-mono);
+  font-size: var(--ui-texto-p);
+  text-align: right;
+}
+
+.token-ratio.ok {
+  color: var(--success);
+}
+
+.token-ratio.low {
+  color: var(--warning);
+}
+
+.token-error {
+  margin-left: 42px;
+}
+
+.theme-io {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.theme-io textarea {
+  font-family: var(--fonte-mono);
+}
+
+/* ----- Grafo: linha de cima ----- */
+
+.graph-head {
+  display: flex;
+  flex: none;
+  height: var(--alt-cabecalho);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Os dois lados têm a mesma base, para o menu ficar no centro da aba. */
+.graph-head-lado {
+  display: flex;
+  flex: 1 0 88px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.graph-head-lado.fim {
+  justify-content: flex-end;
+}
+
+.graph-head-centro {
+  display: flex;
+  flex: 0 1 260px;
+  min-width: 0;
+}
+
+.graph-count {
+  white-space: nowrap;
+}
+
+/* ----- Grafo: desenho ----- */
+
+.graph-stage {
+  border: 0;
+  border-radius: var(--neo-r-quadrado);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-afundado);
+}
+
+.graph-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto; /* de lado só quando nem os tamanhos mínimos cabem */
+  padding: 4px 0;
+}
+
+.bg-canvas {
+  position: relative;
+}
+
+.bg-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.bg-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--neo-r-item-menu);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bg-row:hover {
+  background: color-mix(in srgb, var(--text-strong) 4%, transparent);
+}
+
+.bg-row.picked {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.bg-row:focus-visible {
+  outline: var(--neo-foco-largura) solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Texto à esquerda da main, alinhado à direita; a largura vem do cálculo do Grafo. */
+.bg-label {
+  flex: none;
+  min-width: 0;
+  padding: 0 4px 0 10px;
+}
+
+.bg-label-linha {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Sem espaço, a mensagem cede primeiro; os nomes de branch, só depois. */
+.bg-subject {
+  flex: 0 100 auto;
+  min-width: 44px;
+  color: var(--text);
+  font-size: var(--ui-texto);
+}
+
+.bg-subject.latest {
+  color: var(--text-strong);
+}
+
+.bg-hash {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--ui-texto-p);
+}
+
+.ref {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 34px;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid;
+  border-radius: var(--neo-r-chip-letra);
+  font-size: var(--ui-texto-p);
+  line-height: 18px;
+}
+
+.ref-head {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg-0);
+  font-weight: 600;
+}
+
+.ref-branch {
+  border-color: color-mix(in srgb, var(--success) 50%, transparent);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+}
+
+.ref-remote {
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+
+.ref-tag {
+  border-color: color-mix(in srgb, var(--warning) 50%, transparent);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+  color: var(--warning);
+}
+
+.ref .ref-dot {
+  flex: none;
+}
+
+/* Nome curto, como main, nunca é cortado. */
+.ref.ref-curto {
+  flex: none;
+}
+
+/* Pílula no fim de cada braço: #nº, título e estado. O número e o estado nunca cortam. */
+.bg-pill-pos {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  transform: translateY(-50%);
+}
+
+.ui-botao.bg-pill {
+  flex: 0 1 auto;
+  padding: 0 8px;
+  justify-content: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--arm, var(--border));
+  border-radius: var(--neo-r-chip);
+  background: var(--bg-1);
+}
+
+.bg-pill.draft {
+  border-style: dashed;
+}
+
+.bg-pill.dim {
+  opacity: 0.4;
+}
+
+.bg-pill-num {
+  flex: none;
+  color: var(--arm, var(--text-strong));
+  font-weight: 600;
+}
+
+.bg-pill-title {
+  flex: 0 1 auto;
+}
+
+.bg-pill-state {
+  flex: none;
+  color: var(--text-2);
+}
+
+.bg-pill.open .bg-pill-state {
+  color: var(--success);
+}
+
+.bg-pill.draft .bg-pill-state {
+  color: var(--warning);
+}
+
+.bg-pill.merged .bg-pill-state {
+  color: var(--accent);
+}
+
+/* ----- Detalhe de commit ou PR, por cima do grafo ----- */
+
+.graph-pop {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 6;
+  width: min(520px, calc(100% - 24px));
+  max-height: 62%;
+  overflow: auto;
+  padding: 12px;
+  border-radius: var(--neo-r-card);
+  background: var(--neo-cartao);
+  box-shadow: var(--neo-elevado);
+}
+
+.file-path {
+  display: flex;
+}
+
+/* ----- Worktrees ----- */
+
+.wt-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.wt-toolbar,
+.wt-create {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.wt-toolbar {
+  justify-content: space-between;
+  padding: 2px;
+}
+
+.wt-create {
+  padding: 10px;
+  border-radius: var(--neo-r-card);
+  box-shadow: var(--neo-afundado);
+}
+
+.wt-create-campo {
+  flex: 1 1 220px;
+}
+
+.wt-create-campo .ui-campo {
+  font-family: var(--fonte-mono);
+}
+
+.wt-create-error {
+  width: 100%;
+  margin: 0;
+}
+
+/* Mapa e lista lado a lado; sem largura, a lista desce. */
+.wt-body {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: 16px;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px;
+}
+
+.wt-map-wrap {
+  display: flex;
+  flex: 1 1 340px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 20px;
+  border-radius: var(--neo-r-card);
+  box-shadow: var(--neo-elevado-pequeno);
+  overflow-x: auto;
+}
+
+.wt-map {
+  position: relative;
+  flex: none;
+  align-self: center;
+}
+
+.wt-map svg {
+  display: block;
+}
+
+.wt-map-label {
+  position: absolute;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+  font-family: var(--fonte-mono);
+  font-size: var(--ui-texto-p);
+  line-height: 1.3;
+}
+
+.wt-map-label.centro {
+  text-align: center;
+}
+
+.wt-list {
+  display: flex;
+  flex: 3 1 300px;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ui-cartao.wt-card.current {
+  box-shadow: var(--neo-elevado-pequeno), inset 0 0 0 1px var(--accent);
+}
+
+.wt-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.wt-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--fonte-mono);
+  font-weight: 600;
+}
+
+.wt-branch {
+  display: inline-block;
+  max-width: 100%;
+  padding: 3px 12px;
+  border-radius: var(--neo-r-chip);
+  box-shadow: var(--neo-elevado-pequeno);
+  overflow-wrap: anywhere;
+  font-family: var(--fonte-mono);
+  font-size: var(--ui-texto-p);
+}
+
+.wt-state {
+  flex: none;
+  color: var(--text-2);
+  font-size: var(--ui-texto-p);
+  white-space: nowrap;
+}
+
+.wt-state.ok {
+  color: var(--success);
+}
+
+.wt-state.warn {
+  color: var(--warning);
+}
+
+.wt-line {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+}
+
+.wt-line span {
+  white-space: nowrap;
+}
+
+.wt-line.warn {
+  color: var(--warning);
+}
+
+.wt-note {
+  margin: 0;
+}

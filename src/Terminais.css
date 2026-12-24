@@ -1,0 +1,374 @@
+/* Terminais: abas, cabeçalho, estado vazio e seletores. Neomorfismo com os tokens do neo.css. */
+
+.term-surface {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.term-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ----- Faixa de abas: a mesma linguagem do menu principal ----- */
+
+/* Mesma altura dos cabeçalhos das colunas e da faixa de abas do editor. */
+.term-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: var(--alt-cabecalho);
+  padding: 0 10px;
+  background: var(--bg-neo);
+}
+
+.term-abas-caixa {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.term-abas {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  height: var(--ui-alt-g);
+  box-sizing: border-box;
+  padding: 0 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: var(--neo-r-pilula);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+/* A régua não aparece nem alarga a faixa: só serve para medir. */
+.term-abas-reguas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.term-abas.term-abas-regua {
+  position: absolute;
+  width: max-content;
+  max-width: none;
+  overflow: visible;
+  visibility: hidden;
+}
+
+.term-aba {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 32px; /* item de 32 px numa pílula de 40 px, como no menu principal */
+  border-radius: var(--neo-r-pilula);
+  color: var(--neo-texto-2);
+}
+
+.term-aba:hover {
+  color: var(--neo-texto);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+
+.term-aba.ativa {
+  color: var(--accent);
+  box-shadow: var(--neo-afundado);
+}
+
+.term-aba-nome {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--neo-r-pilula);
+  background: transparent;
+  color: inherit;
+  font-size: var(--ui-texto);
+  white-space: nowrap;
+}
+
+.term-aba-fechar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--ui-alt-p);
+  height: var(--ui-alt-p);
+  margin-right: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--neo-r-pilula);
+  background: transparent;
+  color: var(--neo-texto-2);
+}
+
+button.term-aba-fechar:hover {
+  color: var(--error);
+}
+
+.term-aba button:focus-visible {
+  outline: var(--neo-foco-largura) solid var(--accent);
+  outline-offset: -2px; /* por dentro: a pílula rola e cortaria um contorno externo */
+}
+
+.term-mais {
+  font-size: var(--ui-texto-titulo);
+  line-height: 1;
+}
+
+/* ----- Painel de cada terminal ----- */
+
+/* Os terminais ficam montados; só o visível aparece. */
+.term-row {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.term-pane {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+
+.term-pane-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: var(--ui-alt-g);
+  padding: 0 8px 0 18px; /* o nome alinha com o texto do terminal */
+  background: var(--bg-neo);
+  font-size: var(--ui-texto);
+}
+
+.term-pane-nome {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.term-pane-title {
+  color: var(--neo-texto-2);
+}
+
+.term-pane.active .term-pane-title {
+  color: var(--neo-texto);
+}
+
+.model-btn-caixa {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.ui-botao.model-btn {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Sem espaço, o nome (que repete o modelo do botão) sai e o botão fica inteiro. */
+@container (max-width: 520px) {
+  .term-pane-head:has(.model-btn) .term-pane-nome {
+    display: none;
+  }
+}
+
+/* Faixa sob o cabeçalho: outra pasta ou sessão encerrada. */
+.term-aviso {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: var(--ui-alt-m);
+  margin: 0 8px 8px;
+  padding: 4px 4px 4px 10px;
+  border-radius: var(--neo-r-item-menu);
+  box-shadow: var(--neo-afundado);
+  color: var(--neo-texto);
+  font-size: var(--ui-texto-p);
+}
+
+/* Sem espaço, o botão desce; o texto só corta se nem sozinho couber. */
+.term-aviso-texto {
+  flex: 1 0 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.term-aviso-texto.erro {
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+
+.term-aviso > .ui-botao {
+  margin-left: auto;
+}
+
+/* A tela do terminal ocupa o mesmo lugar do editor dentro do cartão do centro. */
+.term-slot {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 8px 8px;
+  padding: 8px 10px;
+  border-radius: var(--neo-r-quadrado);
+  background: var(--term-bg, var(--bg-0));
+  overflow: hidden;
+}
+
+.term-host {
+  width: 100%;
+  height: 100%;
+}
+
+/* ----- Popover de modelo e esforço ----- */
+
+.model-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.model-pop-titulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.model-emblem {
+  flex: none;
+  color: currentColor;
+}
+
+.model-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 260px;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.model-effort {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 4px 4px;
+}
+
+/* ----- Bolinha de estado: trabalhando pulsa; parado cinza; erro vermelho; concluído fixo ----- */
+
+.estado-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--neo-texto-2);
+}
+
+.estado-dot.trabalhando {
+  background: var(--success);
+  animation: estado-pulso 1.4s ease-in-out infinite;
+}
+
+.estado-dot.concluido {
+  background: var(--success);
+}
+
+.estado-dot.erro {
+  background: var(--error);
+}
+
+@keyframes estado-pulso {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .estado-dot.trabalhando {
+    animation: none;
+  }
+}
+
+/* ----- Estado vazio: mascote (96 px), texto e duas ações ----- */
+
+.term-vazio {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 12px;
+  padding: 24px;
+  overflow: auto;
+  text-align: center;
+  color: var(--neo-texto-2);
+  font-size: var(--ui-texto);
+}
+
+.term-vazio > * {
+  flex: none;
+}
+
+.term-vazio p {
+  max-width: 440px;
+  margin: 0;
+  line-height: 1.55;
+}
+
+.term-vazio-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px;
+}
+
+/* ----- Modal de novo terminal e seletor do "+" ----- */
+
+.launch-corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+}
+
+.launch-teclas {
+  align-self: center;
+  margin-right: auto;
+}
+
+.chooser-term {
+  padding: 4px 0;
+  overflow: hidden;
+}

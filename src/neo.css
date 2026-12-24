@@ -1,0 +1,73 @@
+/* Kit neomórfico escuro (icarus-design/design-v3/mudancas.md, itens 43 a 52).
+   Tokens em variáveis CSS, importados em main.tsx depois do App.css. */
+
+:root {
+  /* Superfície e textos: vêm do tema ativo (themes.ts escreve as variáveis na raiz). */
+  --bg-neo: var(--bg-1);
+  --neo-texto: var(--text);
+  --neo-texto-2: var(--text-2);
+  --neo-desativado: var(--text-muted);
+
+  /* Sombras (item 51). Deslocamento e desfoque em px. Luz no alto e à esquerda, sombra embaixo e à direita.
+     As cores --neo-luz e --neo-sombra são escritas por themes.ts, conforme o fundo do tema. */
+  --neo-elevado: 6px 6px 12px var(--neo-sombra), -6px -6px 12px var(--neo-luz);
+  --neo-elevado-pequeno: 3px 3px 6px var(--neo-sombra), -3px -3px 6px var(--neo-luz);
+  --neo-hover: 8px 8px 16px var(--neo-sombra), -8px -8px 16px var(--neo-luz);
+  --neo-afundado: inset 4px 4px 8px var(--neo-sombra), inset -4px -4px 8px var(--neo-luz);
+
+  /* Espaços: a única escala de padding, gap e margin. O nome diz o uso. */
+  --esp-dentro: 4px; /* dentro de um controle: ícone e rótulo, opções coladas, linhas de um mesmo item */
+  --esp-itens: 8px; /* entre itens vizinhos e até a borda da janela */
+  --esp-cartao: 12px; /* respiro do cartão e da coluna, nos quatro lados */
+  --esp-blocos: 16px; /* entre blocos */
+  --esp-folga: 24px; /* telas vazias, modal e boas-vindas */
+
+  /* Raios (item 52) e alturas dos componentes. */
+  --neo-r-pilula: 20px;
+  --neo-h-pilula: 40px;
+  --neo-r-quadrado: 12px;
+  --neo-tam-quadrado: 40px;
+  --neo-r-campo: 12px;
+  --neo-h-campo: 36px;
+  --neo-r-busca: 18px;
+  --neo-h-busca: 36px;
+  --neo-r-chip: 14px;
+  --neo-h-chip: 28px;
+  --neo-r-chip-letra: 9px;
+  --neo-r-aba: 23px;
+  --neo-h-aba: 46px;
+  --neo-r-card: 16px;
+  --neo-r-modal: 24px;
+  --neo-r-menu: 16px;
+  --neo-r-item-menu: 12px;
+  --neo-r-balao: 13px;
+  --neo-r-trilho-progresso: 6px;
+  --neo-r-trilho-grafico: 14px;
+
+  /* Colunas em cartões: mesmo raio, mesma sombra e o mesmo vão entre elas e até a borda da janela.
+     O vão entre colunas é a própria área de arrastar (DIVIDER_PX no App.tsx repete o valor). */
+  --neo-r-coluna: 20px;
+  --neo-vao: 10px;
+  --neo-sombra-coluna: var(--neo-elevado-pequeno);
+  /* Altura da faixa do topo e dos cabeçalhos das três colunas. */
+  --alt-cabecalho: 52px;
+
+  /* Modal: véu translúcido atrás e cartão sólido na frente (itens 48 e 46). */
+  --neo-veu: rgba(11, 12, 16, 0.6);
+  --neo-cartao: var(--bg-1);
+
+  /* Foco pelo teclado (item 50): contorno de 2 px no acento, com 4 px de folga. */
+  --neo-foco-largura: 2px;
+  --neo-foco-folga: 4px;
+
+  /* --accent, --on-accent e --warning vêm do tema ativo (themes.ts). */
+
+  /* Cores das branches no painel Git (grafo, bolinhas e legenda); fix/ usa a cor de informação. */
+  --branch-porta: var(--info);
+  --branch-1: var(--lane-1);
+  --branch-2: var(--lane-2);
+  --branch-3: var(--text-muted);
+
+  /* Trilho apagado de anéis e barras de progresso (sobre o fundo neomórfico). */
+  --neo-trilho: var(--bg-0);
+}

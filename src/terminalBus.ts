@@ -10,6 +10,10 @@ const MAX_HISTORY = 1024 * 1024; // 1 MB por sessão
 const sinks = new Map<string, Sink>();
 const history = new Map<string, History>();
 
+// Quando cada terminal escreveu pela última vez (para o estado trabalhando/parado) e se saiu com erro.
+const ultimasSaidas = new Map<string, number>();
+const saidasComErro = new Map<string, boolean>();
+
 function historyOf(id: string): History {
   let h = history.get(id);
   if (!h) {
@@ -17,6 +21,16 @@ function historyOf(id: string): History {
     history.set(id, h);
   }
   return h;
+}
+
+/** Momento (em ms) da última saída do terminal. Sem saída ainda: 0. */
+export function ultimaSaidaDe(id: string): number {
+  return ultimasSaidas.get(id) ?? 0;
+}
+
+/** true quando o processo saiu com código diferente de zero; undefined se ainda não saiu. */
+export function saiuComErro(id: string): boolean | undefined {
+  return saidasComErro.get(id);
 }
 
 void listen<{ id: string; data: number[] }>("term-data", (e) => {
@@ -27,7 +41,12 @@ void listen<{ id: string; data: number[] }>("term-data", (e) => {
   while (h.size > MAX_HISTORY && h.chunks.length > 1) {
     h.size -= h.chunks.shift()!.length;
   }
+  ultimasSaidas.set(e.payload.id, Date.now());
   sinks.get(e.payload.id)?.data(bytes);
+});
+
+void listen<{ id: string; ok: boolean }>("term-status", (e) => {
+  saidasComErro.set(e.payload.id, !e.payload.ok);
 });
 
 void listen<string>("term-exit", (e) => {
@@ -48,4 +67,6 @@ export function subscribeTerm(id: string, sink: Sink): () => void {
 export function forgetTerm(id: string) {
   sinks.delete(id);
   history.delete(id);
+  ultimasSaidas.delete(id);
+  saidasComErro.delete(id);
 }

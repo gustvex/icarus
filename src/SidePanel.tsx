@@ -1,40 +1,87 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { openUrl } from "@tauri-apps/plugin-opener";
-import { BranchGraph } from "./BranchGraph";
+import { UsageCard } from "./UsagePanel";
+import { DesignIcon } from "./DesignIcon";
+import { PainelIcon } from "./PainelIcone";
+import { GitPainel } from "./GitPainel";
+import { Botao, BotaoIcone, Campo, Dica, MenuSegmentado, type ItemMenu } from "./ui";
 
 type ActiveFile = { path: string; name: string; content: string };
+
+export type PanelTab = "git" | "claude";
+
+const ABAS: ItemMenu<PanelTab>[] = [
+  { id: "git", rotulo: "Git", icone: <DesignIcon name="git-branches" /> },
+  { id: "claude", rotulo: "Claude", icone: <ClaudeIcon size={16} /> },
+];
 
 type Props = {
   root: string | null;
   version: number;
   activeFile: ActiveFile | null;
   onStatus: (msg: string) => void;
+  tab: PanelTab;
+  onTab: (tab: PanelTab) => void;
+  /** Painel recolhido: fica uma faixa de 48 px com os ícones Git e Claude. */
+  recolhido: boolean;
+  onRecolher: () => void;
+  /** Clique num ícone da faixa: abre o painel na aba escolhida. */
+  onAbrirAba: (tab: PanelTab) => void;
 };
 
-type Tab = "git" | "prs" | "claude";
+/** Coluna da direita: Git e Claude. Pull requests ficam na aba Grafo. */
+export function SidePanel({
+  root,
+  version,
+  activeFile,
+  onStatus,
+  tab,
+  onTab,
+  recolhido,
+  onRecolher,
+  onAbrirAba,
+}: Props) {
+  // Botão de recolher/abrir no topo: mesmo ícone da barra de arquivos.
+  const textoBotao = recolhido ? "Abrir painel Git e Claude" : "Minimizar painel Git e Claude";
+  const botaoRecolher = (
+    <BotaoIcone
+      className="panel-toggle"
+      rotulo={textoBotao}
+      icone={<PainelIcon />}
+      onClick={onRecolher}
+      aria-expanded={!recolhido}
+    />
+  );
 
-export function SidePanel({ root, version, activeFile, onStatus }: Props) {
-  const [tab, setTab] = useState<Tab>("git");
+  if (recolhido) {
+    return (
+      <aside className="panel collapsed">
+        <div className="panel-top">{botaoRecolher}</div>
+        <div className="panel-rail">
+          {ABAS.map((aba) => (
+            <BotaoIcone
+              key={aba.id}
+              className="panel-rail-btn"
+              rotulo={aba.rotulo}
+              icone={aba.icone}
+              ativo={tab === aba.id}
+              onClick={() => onAbrirAba(aba.id)}
+            />
+          ))}
+        </div>
+      </aside>
+    );
+  }
+
   return (
     <aside className="panel">
-      <nav className="panel-tabs">
-        {(["git", "prs", "claude"] as Tab[]).map((t) => (
-          <button
-            key={t}
-            className={tab === t ? "active" : ""}
-            onClick={() => setTab(t)}
-          >
-            {t === "git" ? "Git" : t === "prs" ? "Pull requests" : "Claude"}
-          </button>
-        ))}
-      </nav>
-      <div className="panel-body">
-        {!root && <p className="muted">Abra uma pasta para usar este painel.</p>}
-        {root && tab === "git" && (
-          <GitView root={root} activeFile={activeFile} onStatus={onStatus} />
-        )}
-        {root && tab === "prs" && <PrView root={root} version={version} onStatus={onStatus} />}
+      <div className="panel-top">
+        {botaoRecolher}
+        <MenuSegmentado rotulo="Painel" itens={ABAS} valor={tab} onMudar={onTab} esticar />
+      </div>
+      <div className="panel-body" role="tabpanel" aria-label={tab === "git" ? "Git" : "Claude"}>
+        {!root && <p className="ui-nota">Abra uma pasta para usar este painel.</p>}
+        {root && tab === "git" && <GitPainel root={root} version={version} onStatus={onStatus} />}
         {root && tab === "claude" && (
           <ClaudeView root={root} activeFile={activeFile} onStatus={onStatus} />
         )}
@@ -43,231 +90,22 @@ export function SidePanel({ root, version, activeFile, onStatus }: Props) {
   );
 }
 
-function GitView({
-  activeFile,
-  onStatus,
-}: {
-  root: string;
-  activeFile: ActiveFile | null;
-  onStatus: (msg: string) => void;
-}) {
-  const [output, setOutput] = useState("");
-  const [title, setTitle] = useState("");
-
-  const show = async (label: string, cmd: string, args?: Record<string, unknown>) => {
-    try {
-      const text = await invoke<string>(cmd, args);
-      setTitle(label);
-      setOutput(text.trim() || "(sem saída)");
-    } catch (e) {
-      setTitle(label);
-      setOutput(String(e));
-      onStatus(String(e));
-    }
-  };
-
+/** Marca do Claude para a faixa recolhida: estrela de quatro pontas no traço do conjunto. */
+function ClaudeIcon({ size }: { size: number }) {
   return (
-    <div className="stack">
-      <div className="row-buttons">
-        <button onClick={() => show("Status", "git_status")}>Status</button>
-        <button onClick={() => show("Branches", "git_branches")}>Branches</button>
-        <button onClick={() => show("Histórico", "git_log")}>Histórico</button>
-        <button onClick={() => show("Diff da worktree", "git_diff")}>Diff</button>
-        {activeFile && (
-          <button
-            onClick={() =>
-              show(`Diff de ${activeFile.name}`, "git_diff", { path: activeFile.path })
-            }
-          >
-            Diff do arquivo
-          </button>
-        )}
-      </div>
-      {title && <div className="section-title">{title}</div>}
-      <pre className="output">{output || "Escolha uma visão acima."}</pre>
-    </div>
-  );
-}
-
-type Pr = {
-  number: number;
-  title: string;
-  headRefName: string;
-  isDraft: boolean;
-  url: string;
-  author: { login: string } | null;
-};
-
-
-function PrView({
-  root,
-  version,
-  onStatus,
-}: {
-  root: string;
-  version: number;
-  onStatus: (msg: string) => void;
-}) {
-  const [prs, setPrs] = useState<Pr[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const load = async () => {
-    setLoading(true);
-    try {
-      const raw = await invoke<string>("github_prs");
-      const list = JSON.parse(raw) as Pr[];
-      setPrs(list);
-      setError(null);
-    } catch (e) {
-      setError(String(e));
-      setPrs(null);
-      onStatus(String(e));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    load();
-    // Recarrega quando a pasta muda.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [root]);
-
-  return (
-    <div className="stack">
-      {/* Mesmo gráfico da página central: mostra onde cada PR está nas branches. */}
-      <BranchGraph root={root} version={version} />
-      <div className="row-buttons">
-        <button onClick={load} disabled={loading}>
-          {loading ? "Carregando…" : "Atualizar"}
-        </button>
-      </div>
-      {error && (
-        <p className="error">
-          Não consegui listar os PRs. Verifique se o GitHub CLI (<code>gh</code>) está
-          instalado e logado: {error}
-        </p>
-      )}
-      {prs && prs.length === 0 && <p className="muted">Nenhum PR aberto.</p>}
-      {prs?.map((pr) => (
-        <div key={pr.number} className="pr-item glass-card">
-          <button className="pr-card" onClick={() => openUrl(pr.url)}>
-            <span className="pr-title">
-              #{pr.number} {pr.title}
-              {pr.isDraft ? " (rascunho)" : ""}
-            </span>
-            <span className="muted">
-              {pr.headRefName} · {pr.author?.login ?? "desconhecido"}
-            </span>
-          </button>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-type RateWindow = { used_percentage?: number; resets_at?: number | string };
-type ClaudeUsage = { rate_limits?: { five_hour?: RateWindow; seven_day?: RateWindow } };
-
-/** Converte o horário de redefinição (segundos, milissegundos ou texto) em milissegundos. */
-function resetMs(value: number | string | undefined): number | null {
-  if (value === undefined) return null;
-  if (typeof value === "number") return value < 1e12 ? value * 1000 : value;
-  const parsed = Date.parse(value);
-  return Number.isNaN(parsed) ? null : parsed;
-}
-
-function resetText(value: number | string | undefined): string {
-  const ms = resetMs(value);
-  if (ms === null) return "";
-  const left = ms - Date.now();
-  if (left <= 0) return "Redefinido";
-  const mins = Math.floor(left / 60000);
-  const days = Math.floor(mins / 1440);
-  const hours = Math.floor((mins % 1440) / 60);
-  const minutes = mins % 60;
-  return days > 0 ? `Redefinição em ${days} d ${hours} h` : `Redefinição em ${hours} h ${minutes} min`;
-}
-
-function UsageRow({
-  label,
-  win,
-  kind,
-}: {
-  label: string;
-  win: RateWindow | undefined;
-  kind: "session" | "week";
-}) {
-  if (!win || typeof win.used_percentage !== "number") {
-    return (
-      <div className="usage-row">
-        <div className="usage-line">
-          <span className="usage-pct">—</span>
-          <span className="muted small">{label}: sem dados ainda</span>
-        </div>
-      </div>
-    );
-  }
-  const left = Math.max(0, Math.min(100, Math.round(100 - win.used_percentage)));
-  return (
-    <div className="usage-row">
-      <div className="usage-line">
-        <span className="usage-pct">{left}%</span>
-        <span className="muted">{label}</span>
-      </div>
-      <div className="usage-bar">
-        <div className={`usage-fill ${kind}`} style={{ width: `${left}%` }} />
-      </div>
-      <div className="usage-reset muted small">{resetText(win.resets_at)}</div>
-    </div>
-  );
-}
-
-/** Uso do plano do Claude Code (sessão e semana), lido do que o próprio Claude Code informa. */
-function UsageCard() {
-  const [usage, setUsage] = useState<ClaudeUsage | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const load = async () => {
-    setLoading(true);
-    try {
-      const raw = await invoke<string>("claude_usage");
-      setUsage(raw.trim() ? (JSON.parse(raw) as ClaudeUsage) : null);
-    } catch {
-      setUsage(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    load();
-    const timer = window.setInterval(load, 30000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const rl = usage?.rate_limits;
-  return (
-    <div className="usage glass-card">
-      <div className="usage-head">
-        <strong>Claude</strong>
-        <button onClick={load} disabled={loading}>
-          {loading ? "…" : "Atualizar"}
-        </button>
-      </div>
-      {!rl ? (
-        <p className="muted small">
-          Ainda sem dados. Abra um terminal do Claude (+ Terminal) e envie uma mensagem; o uso
-          aparece aqui.
-        </p>
-      ) : (
-        <>
-          <UsageRow label="Sessão restante" win={rl.five_hour} kind="session" />
-          <UsageRow label="Por semana restante" win={rl.seven_day} kind="week" />
-        </>
-      )}
-    </div>
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 3c.6 4.6 2.4 6.4 9 9-6.6 2.6-8.4 4.4-9 9-.6-4.6-2.4-6.4-9-9 6.6-2.6 8.4-4.4 9-9z" />
+    </svg>
   );
 }
 
@@ -314,19 +152,29 @@ function ClaudeView({
     }
   };
 
-  return (
-    <div className="stack">
-      <UsageCard />
-      <p className="muted small">{CLAUDE_HINT}</p>
+  const temTexto = prompt.trim().length > 0;
+  const arquivo = activeFile?.name;
 
-      <div className="checks">
+  return (
+    <div className="claude-vista">
+      <UsageCard />
+      <p className="ui-nota">{CLAUDE_HINT}</p>
+
+      <div className="claude-opcoes">
         <label>
           <input
             type="checkbox"
             checked={includeFile}
             onChange={(e) => setIncludeFile(e.target.checked)}
           />
-          Incluir arquivo aberto{activeFile ? `: ${activeFile.name}` : ""}
+          <span className="claude-opcao-texto">
+            Incluir arquivo aberto
+            {arquivo && (
+              <Dica texto={arquivo} soCortado focavel bloco>
+                <span className="ui-corte ui-nota">{arquivo}</span>
+              </Dica>
+            )}
+          </span>
         </label>
         <label>
           <input
@@ -334,24 +182,31 @@ function ClaudeView({
             checked={includeDiff}
             onChange={(e) => setIncludeDiff(e.target.checked)}
           />
-          Incluir diff do Git
+          <span className="claude-opcao-texto">Incluir diff do Git</span>
         </label>
       </div>
 
-      <textarea
+      <Campo
+        multilinha
         rows={4}
-        placeholder="Escreva a pergunta para o Claude Code… (Cmd+Enter copia)"
+        rotulo="Pergunta para o Claude Code"
+        rotuloOculto
+        placeholder="Pergunta… (Cmd+Enter copia)"
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
         onKeyDown={(e) => {
           if ((e.metaKey || e.ctrlKey) && e.key === "Enter") copyForTerminal();
         }}
       />
-      <div className="row-buttons">
-        <button onClick={copyForTerminal} disabled={busy || !prompt.trim()}>
-          Copiar para o terminal
-        </button>
-      </div>
+      <Botao
+        variante="primario"
+        bloco
+        onClick={copyForTerminal}
+        desativado={busy || !temTexto}
+        dica={temTexto ? "Copia o texto para você colar no terminal" : "Escreva a pergunta primeiro"}
+      >
+        Copiar para o terminal
+      </Botao>
     </div>
   );
 }
