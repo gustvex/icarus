@@ -7,8 +7,9 @@ import { FileTree } from "./FileTree";
 import { SidePanel, type PanelTab } from "./SidePanel";
 import { UsageRing } from "./UsagePanel";
 import { BranchGraph } from "./BranchGraph";
-import { TerminalLauncher, TerminalSurface, modelName, type Place, type TermInfo } from "./Terminals";
+import { TerminalLauncher, TerminalSurface, type TermInfo } from "./Terminals";
 import { TerminalChooser } from "./TerminalChooser";
+import { effortName, loadChoice, modelName, saveChoice } from "./claudeOptions";
 import { forgetTerm } from "./terminalBus";
 import { languageFor } from "./languages";
 import { icarusEditor } from "./editorTheme";
@@ -46,6 +47,9 @@ const readWidth = (key: string, fallback: number, min: number): number => {
   return Number.isFinite(n) ? Math.max(n, min) : fallback;
 };
 
+// Id único de terminal (letras e números, aceito pelo backend).
+const makeTermId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
 export default function App() {
   const [root, setRoot] = useState<string | null>(null);
   const [files, setFiles] = useState<OpenFile[]>([]);
@@ -55,15 +59,13 @@ export default function App() {
 
   const [view, setView] = useState<View>("editor");
   const [terms, setTerms] = useState<TermInfo[]>([]);
-  const [activeTerm, setActiveTerm] = useState<Record<Place, string | null>>({ tab: null, bottom: null });
-  const [launcherOpen, setLauncherOpen] = useState(false);
-  const [chooserOpen, setChooserOpen] = useState(false);
+  const [activeTermId, setActiveTermId] = useState<string | null>(null);
+  // Perguntas de modelo e esforço abertas: sem escolha salva, ou quando o usuário pede outra.
+  const [asking, setAsking] = useState(false);
   const [askMode, setAskMode] = useState<AskMode>(readAskMode);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const [panelTab, setPanelTab] = useState<PanelTab>("git");
-  const [dockHeight, setDockHeight] = useState(260);
-  const mainRef = useRef<HTMLElement>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
   const [colLeft, setColLeft] = useState(() => readWidth(COL_LEFT_KEY, 240, COL_LEFT_MIN));
@@ -159,27 +161,42 @@ export default function App() {
 
   // ----- Terminais -----
 
-  const openTerminal = async (model: string, place: Place) => {
-    setLauncherOpen(false);
-    const id = `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  // Abre um terminal ao lado do editor, com o modelo e o esforço dados.
+  const openTerminal = useCallback(async (model: string, effort: string) => {
+    const id = makeTermId();
     try {
-      await invoke("term_open", { id, model });
-      setTerms((prev) => [...prev, { id, model, place, ended: false }]);
-      setActiveTerm((prev) => ({ ...prev, [place]: id }));
-      if (place === "tab") setView("terminals");
-      setStatus(`Terminal aberto com ${modelName(model)}.`);
+      await invoke("term_open", { id, model, effort });
+      setTerms((prev) => [...prev, { id, model, effort, ended: false }]);
+      setActiveTermId(id);
+      setView("terminals");
+      setStatus(`Terminal aberto com Claude ${modelName(model)} · ${effortName(effort)}.`);
     } catch (e) {
       setStatus(String(e));
     }
-  };
+  }, []);
 
-  // Abre o fluxo de perguntas conforme o ajuste: janela (modal) ou terminal (chooser).
-  // Modelo e lugar são sempre perguntados, nos dois modos.
+  // "+" e Ctrl+`: usam a escolha salva. Sem escolha salva, pergunta antes de abrir.
   const requestTerminal = useCallback(() => {
     if (!root) return;
-    if (readAskMode() === "terminal") setChooserOpen(true);
-    else setLauncherOpen(true);
+    const choice = loadChoice();
+    if (choice) openTerminal(choice.model, choice.effort);
+    else setAsking(true);
+  }, [root, openTerminal]);
+
+  // Pergunta de novo (comando "Novo terminal com outra escolha..."). Só abre com resposta.
+  const askNewChoice = useCallback(() => {
+    if (root) setAsking(true);
   }, [root]);
+
+  // Resposta das perguntas: guarda a escolha e abre o terminal.
+  const confirmChoice = useCallback(
+    (model: string, effort: string) => {
+      saveChoice({ model, effort });
+      setAsking(false);
+      openTerminal(model, effort);
+    },
+    [openTerminal],
+  );
 
   const chooseMode = (mode: AskMode) => {
     localStorage.setItem(ASK_MODE_KEY, mode);
@@ -216,23 +233,61 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [requestTerminal]);
 
+  // Fecha a sessão e tira da lista. Se era a ativa, a última que sobrou vira a ativa.
   const closeTerminal = async (id: string) => {
-    const closed = terms.find((t) => t.id === id);
     await invoke("term_close", { id }).catch(() => {});
     forgetTerm(id);
-    if (closed) {
-      const sameGroup = terms.filter((t) => t.id !== id && t.place === closed.place);
-      setActiveTerm((prev) =>
-        prev[closed.place] === id
-          ? { ...prev, [closed.place]: sameGroup[sameGroup.length - 1]?.id ?? null }
-          : prev,
-      );
-    }
-    setTerms((prev) => prev.filter((t) => t.id !== id));
+    const rest = terms.filter((t) => t.id !== id);
+    setTerms(rest);
+    setActiveTermId((cur) => (cur === id ? rest[rest.length - 1]?.id ?? null : cur));
   };
 
-  const selectTerminal = (place: Place) => (id: string) =>
-    setActiveTerm((prev) => ({ ...prev, [place]: id }));
+  // Fecha o terminal e abre outro com a configuração nova, no mesmo lugar da lista.
+  const reopenTerminal = async (term: TermInfo, model: string, effort: string) => {
+    const newId = makeTermId();
+    await invoke("term_close", { id: term.id }).catch(() => {});
+    forgetTerm(term.id);
+    try {
+      await invoke("term_open", { id: newId, model, effort });
+    } catch (e) {
+      setStatus(String(e));
+      setTerms((prev) => prev.filter((t) => t.id !== term.id));
+      setActiveTermId((cur) => (cur === term.id ? null : cur));
+      return;
+    }
+    setTerms((prev) => prev.map((t) => (t.id === term.id ? { id: newId, model, effort, ended: false } : t)));
+    setActiveTermId((cur) => (cur === term.id ? newId : cur));
+    setStatus(`Terminal reaberto com Claude ${modelName(model)} · ${effortName(effort)}.`);
+  };
+
+  // Troca o modelo. Com a sessão aberta, envia "/model <id>": a conversa continua.
+  const changeModel = async (id: string, model: string) => {
+    const term = terms.find((t) => t.id === id);
+    if (!term || term.model === model) return;
+    if (term.ended) return reopenTerminal(term, model, term.effort);
+    try {
+      await invoke("term_write", { id, data: `/model ${model}\r` });
+      setTerms((prev) => prev.map((t) => (t.id === id ? { ...t, model } : t)));
+      setStatus(`Modelo trocado para ${modelName(model)}.`);
+    } catch (e) {
+      setStatus(String(e));
+    }
+  };
+
+  // Troca o esforço. Esta versão do Claude Code não tem comando de barra confirmado para isso,
+  // então o terminal é reaberto com --effort. A conversa atual se perde: pede confirmação.
+  const changeEffort = async (id: string, effort: string) => {
+    const term = terms.find((t) => t.id === id);
+    if (!term || term.effort === effort) return;
+    if (!term.ended) {
+      const sure = await ask(
+        `Trocar o esforço para ${effortName(effort)} reabre este terminal. A conversa atual será perdida. Continuar?`,
+        { title: "Icarus", kind: "warning" },
+      );
+      if (!sure) return;
+    }
+    await reopenTerminal(term, term.model, effort);
+  };
 
   // Marca o terminal como encerrado quando o processo do Claude Code termina.
   useEffect(() => {
@@ -243,23 +298,6 @@ export default function App() {
       unlisten.then((fn) => fn());
     };
   }, []);
-
-  // Arrastar a borda do painel de terminal de baixo.
-  const startDockDrag = (e: ReactPointerEvent) => {
-    e.preventDefault();
-    const move = (ev: PointerEvent) => {
-      const rect = mainRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const h = rect.bottom - ev.clientY;
-      setDockHeight(Math.min(Math.max(h, 120), rect.height - 140));
-    };
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-  };
 
   // Divisórias entre as colunas: arrastar muda a largura, respeitando os mínimos
   // e deixando o centro com pelo menos CENTER_MIN. A largura final é guardada.
@@ -298,6 +336,9 @@ export default function App() {
         break;
       case "newTerminal":
         requestTerminal();
+        break;
+      case "newTerminalChoice":
+        askNewChoice();
         break;
       case "viewTerminals":
         setView("terminals");
@@ -381,9 +422,6 @@ export default function App() {
     };
   }, []);
 
-  const tabTerms = terms.filter((t) => t.place === "tab");
-  const bottomTerms = terms.filter((t) => t.place === "bottom");
-
   return (
     <div className="app">
       <header className="topbar glass">
@@ -430,7 +468,7 @@ export default function App() {
           onPointerDown={startColDrag("left")}
         />
 
-        <main className="editor-area" ref={mainRef}>
+        <main className="editor-area">
           <div className="view-bar glass">
             <div className="seg" role="tablist">
               {VIEWS.map((v) => (
@@ -443,9 +481,7 @@ export default function App() {
                   title={tooltip(v.label)}
                 >
                   <Icon name={v.id === "editor" ? "editor" : v.id === "terminals" ? "terminal" : "graph"} />
-                  {v.id === "terminals" && tabTerms.length > 0
-                    ? `${v.label} · ${tabTerms.length}`
-                    : v.label}
+                  {v.id === "terminals" && terms.length > 0 ? `${v.label} · ${terms.length}` : v.label}
                 </button>
               ))}
             </div>
@@ -471,8 +507,8 @@ export default function App() {
                     <div className="popover-title">Perguntas ao abrir terminal</div>
                     {(
                       [
-                        ["tela", "Na tela", "Janela com botões para escolher"],
-                        ["terminal", "No terminal", "Perguntas digitadas numa janela de terminal"],
+                        ["tela", "Na tela", "Janela com lista para escolher"],
+                        ["terminal", "No terminal", "Lista com setas dentro de um terminal"],
                       ] as [AskMode, string, string][]
                     ).map(([mode, label, sub]) => (
                       <button
@@ -540,12 +576,13 @@ export default function App() {
 
             <div className={`view ${view === "terminals" ? "" : "hidden"}`}>
               <TerminalSurface
-                place="tab"
                 sessions={terms}
-                activeId={activeTerm.tab}
-                onSelect={selectTerminal("tab")}
+                activeId={activeTermId}
+                onSelect={setActiveTermId}
                 onAdd={requestTerminal}
                 onClose={closeTerminal}
+                onChangeModel={changeModel}
+                onChangeEffort={changeEffort}
               />
             </div>
 
@@ -560,26 +597,6 @@ export default function App() {
             </div>
           </div>
 
-          {bottomTerms.length > 0 && (
-            <>
-              <div
-                className="dock-handle"
-                role="separator"
-                aria-orientation="horizontal"
-                onPointerDown={startDockDrag}
-              />
-              <div className="dock glass-solid" style={{ height: dockHeight }}>
-                <TerminalSurface
-                  place="bottom"
-                  sessions={terms}
-                  activeId={activeTerm.bottom}
-                  onSelect={selectTerminal("bottom")}
-                  onAdd={requestTerminal}
-                  onClose={closeTerminal}
-                />
-              </div>
-            </>
-          )}
         </main>
 
         <div
@@ -624,18 +641,12 @@ export default function App() {
         <UsageRing />
       </footer>
 
-      {launcherOpen && (
-        <TerminalLauncher onCancel={() => setLauncherOpen(false)} onConfirm={openTerminal} />
-      )}
-      {chooserOpen && (
-        <TerminalChooser
-          onCancel={() => setChooserOpen(false)}
-          onDone={(model, place) => {
-            setChooserOpen(false);
-            openTerminal(model, place);
-          }}
-        />
-      )}
+      {asking &&
+        (askMode === "tela" ? (
+          <TerminalLauncher onCancel={() => setAsking(false)} onConfirm={confirmChoice} />
+        ) : (
+          <TerminalChooser onCancel={() => setAsking(false)} onDone={confirmChoice} />
+        ))}
     </div>
   );
 }

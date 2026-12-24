@@ -281,6 +281,17 @@ fn safe_token(s: &str, max: usize) -> bool {
     !s.is_empty() && s.len() <= max && s.chars().all(|c| c.is_ascii_alphanumeric() || "-._".contains(c))
 }
 
+/// Níveis aceitos por `claude --effort <nível>`.
+fn valid_effort(s: &str) -> bool {
+    matches!(s, "low" | "medium" | "high" | "xhigh" | "max")
+}
+
+/// Versão do Claude Code instalada, como `claude --version` mostra (ex.: "2.1.346 (Claude Code)").
+#[tauri::command]
+fn claude_version() -> Result<String, String> {
+    run_cmd(Command::new(claude_bin()).arg("--version"))
+}
+
 /// Um id já usado (mesmo que a sessão tenha encerrado) não pode abrir outro terminal.
 fn id_taken<V>(terms: &HashMap<String, V>, id: &str) -> bool {
     terms.contains_key(id)
@@ -370,6 +381,7 @@ fn start_usage_sampler() {
 fn term_open(
     id: String,
     model: String,
+    effort: String,
     app: AppHandle,
     state: State<AppState>,
 ) -> Result<(), String> {
@@ -379,6 +391,9 @@ fn term_open(
     }
     if !safe_token(&model, 64) {
         return Err("Modelo inválido".into());
+    }
+    if !valid_effort(&effort) {
+        return Err("Esforço inválido".into());
     }
     // Sessões encerradas continuam no mapa até term_close, então o id segue reservado.
     let taken = {
@@ -399,7 +414,7 @@ fn term_open(
         std::env::var("PATH").unwrap_or_default()
     );
     let mut cmd = CommandBuilder::new(claude_bin());
-    cmd.args(["--model", model.as_str()]);
+    cmd.args(["--model", model.as_str(), "--effort", effort.as_str()]);
     if let Ok(settings) = ensure_statusline() {
         cmd.arg("--settings");
         cmd.arg(settings);
@@ -502,6 +517,7 @@ pub fn run() {
             term_write,
             term_resize,
             term_close,
+            claude_version,
             claude_usage,
             claude_usage_history,
         ])
@@ -511,7 +527,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{id_taken, inside_root, safe_token, valid_hash};
+    use super::{id_taken, inside_root, safe_token, valid_effort, valid_hash};
     use std::collections::HashMap;
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -628,6 +644,16 @@ mod tests {
     fn safe_token_recusa_separadores_espacos_e_comandos() {
         for ruim in ["../x", "a/b", "a\\b", "a b", "a;rm -rf", "$(id)", "a|b", "a\nb", "é", "a\0b"] {
             assert!(!safe_token(ruim, 64), "deveria recusar {ruim:?}");
+        }
+    }
+
+    #[test]
+    fn valid_effort_aceita_os_niveis_do_cli_e_recusa_o_resto() {
+        for ok in ["low", "medium", "high", "xhigh", "max"] {
+            assert!(valid_effort(ok), "deveria aceitar {ok:?}");
+        }
+        for ruim in ["", "HIGH", "ultra", "high --x", "maxx"] {
+            assert!(!valid_effort(ruim), "deveria recusar {ruim:?}");
         }
     }
 

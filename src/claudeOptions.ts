@@ -1,0 +1,52 @@
+// Modelos e níveis de esforço do Claude Code oferecidos pelo Icarus.
+// Os IDs de modelo vão direto para `claude --model <id>`; os níveis de esforço
+// vão para `claude --effort <nível>` (confirmados na versão 2.1.346 do CLI).
+
+export const MODELS = [
+  { id: "claude-opus-5-6", name: "Opus 5.6" },
+  { id: "claude-sonnet-5-6", name: "Sonnet 5.6" },
+  { id: "claude-haiku-5-5", name: "Haiku 5.5" },
+  { id: "claude-opus-5-5", name: "Opus 5.5" },
+  { id: "claude-fable-5-2", name: "Fable 5.2" },
+];
+
+/** Modelo marcado como "predefinido" no seletor de cada terminal. */
+export const DEFAULT_MODEL = "claude-sonnet-5-6";
+
+export const EFFORTS = [
+  { id: "low", name: "Baixo" },
+  { id: "medium", name: "Médio" },
+  { id: "high", name: "Alto" },
+  { id: "xhigh", name: "Muito alto" },
+  { id: "max", name: "Máximo" },
+];
+
+export const DEFAULT_EFFORT = "high";
+
+export const modelName = (id: string) => MODELS.find((m) => m.id === id)?.name ?? id;
+export const effortName = (id: string) => EFFORTS.find((e) => e.id === id)?.name ?? id;
+
+/** Escolha feita nas perguntas ao abrir um terminal. "+" e Ctrl+` usam esta escolha. */
+export type Choice = { model: string; effort: string };
+
+const CHOICE_KEY = "minicode.termChoice";
+
+export function loadChoice(): Choice | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CHOICE_KEY) ?? "null");
+    if (
+      raw &&
+      MODELS.some((m) => m.id === raw.model) &&
+      EFFORTS.some((e) => e.id === raw.effort)
+    ) {
+      return { model: raw.model, effort: raw.effort };
+    }
+  } catch {
+    // Valor corrompido: trata como se não houvesse escolha salva.
+  }
+  return null;
+}
+
+export function saveChoice(choice: Choice): void {
+  localStorage.setItem(CHOICE_KEY, JSON.stringify(choice));
+}
