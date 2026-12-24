@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { DEFAULT_EFFORT, DEFAULT_MODEL, EFFORTS, MODELS, modelName } from "./claudeOptions";
+import { PRESETS } from "./claudeOptions";
 import { currentTheme, terminalTheme } from "./themes";
 
-// Modo "perguntas no terminal": as opções aparecem numa tela de terminal.
-// Setas ↑ ↓ movem a linha destacada, Enter confirma e segue, Esc cancela.
+// Seletor do "+" (modo "perguntas no terminal"): uma lista com 4 opções.
+// Setas ↑ ↓ movem a linha destacada, Enter abre, Esc cancela.
 // Não é um processo real: é só uma tela que lê as teclas.
 
 type Props = {
@@ -37,46 +37,22 @@ export function TerminalChooser({ onDone, onCancel }: Props) {
     term.open(host);
     term.focus();
 
-    // Estado da escolha, guardado fora do React para o handler de teclas.
-    const st = {
-      step: 0 as 0 | 1,
-      index: Math.max(0, MODELS.findIndex((m) => m.id === DEFAULT_MODEL)),
-      model: "",
-      done: false,
-    };
-
-    const items = () => (st.step === 0 ? MODELS : EFFORTS);
+    // Estado da escolha, guardado fora do React para o handler de teclas. A primeira opção é a padrão.
+    const st = { index: 0, done: false };
 
     // Redesenha a tela inteira a cada tecla: simples e sem resíduos de linhas anteriores.
     const draw = () => {
-      const list = items();
       let out = "\x1b[2J\x1b[H";
-      out += `${BOLD}Icarus${RESET} ${DIM}· ↑ ↓ escolhem · Enter confirma · Esc cancela${RESET}\r\n\r\n`;
-      if (st.step === 0) {
-        out += `${BOLD}Qual modelo?${RESET}\r\n\r\n`;
-      } else {
-        out += `${BOLD}Qual esforço?${RESET} ${DIM}para ${modelName(st.model)}${RESET}\r\n\r\n`;
-      }
-      list.forEach((it, i) => {
-        const tag = st.step === 0 && it.id === DEFAULT_MODEL ? `  ${DIM}predefinido${RESET}` : "";
+      out += `${BOLD}Abrir com${RESET} ${DIM}· ↑ ↓ escolhem · Enter abre · Esc cancela${RESET}\r\n\r\n`;
+      PRESETS.forEach((p, i) => {
+        const tag = i === 0 ? `  ${DIM}predefinido${RESET}` : "";
         if (i === st.index) {
-          out += `${REVERSE}  ${it.name}  ${RESET}${tag}\r\n`;
+          out += `${REVERSE}  ${p.label}  ${RESET}${tag}\r\n`;
         } else {
-          out += `  ${it.name}${tag}\r\n`;
+          out += `  ${p.label}${tag}\r\n`;
         }
       });
       term.write(out);
-    };
-
-    const pick = () => {
-      if (st.step === 0) {
-        st.model = MODELS[st.index].id;
-        st.step = 1;
-        st.index = Math.max(0, EFFORTS.findIndex((e) => e.id === DEFAULT_EFFORT));
-        return draw();
-      }
-      st.done = true;
-      cbRef.current.onDone(st.model, EFFORTS[st.index].id);
     };
 
     const input = term.onData((data) => {
@@ -84,15 +60,18 @@ export function TerminalChooser({ onDone, onCancel }: Props) {
       // Esc sozinho (sem sequência depois) cancela.
       if (data === "\x1b") return cbRef.current.onCancel();
       if (data === "\x1b[A" || data === "\x1bOA") {
-        const n = items().length;
-        st.index = (st.index - 1 + n) % n;
+        st.index = (st.index - 1 + PRESETS.length) % PRESETS.length;
         return draw();
       }
       if (data === "\x1b[B" || data === "\x1bOB") {
-        st.index = (st.index + 1) % items().length;
+        st.index = (st.index + 1) % PRESETS.length;
         return draw();
       }
-      if (data === "\r" || data === "\n") return pick();
+      if (data === "\r" || data === "\n") {
+        const p = PRESETS[st.index];
+        st.done = true;
+        cbRef.current.onDone(p.model, p.effort);
+      }
     });
 
     draw();

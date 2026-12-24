@@ -286,6 +286,18 @@ fn valid_effort(s: &str) -> bool {
     matches!(s, "low" | "medium" | "high" | "xhigh" | "max")
 }
 
+/// Modelo reservado para o terminal comum (shell), que não abre o Claude Code.
+const SHELL_MODEL: &str = "shell";
+
+/// Shell do usuário ($SHELL); zsh se a variável não existir.
+fn shell_bin() -> PathBuf {
+    std::env::var("SHELL")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/bin/zsh"))
+}
+
 /// Versão do Claude Code instalada, como `claude --version` mostra (ex.: "2.1.346 (Claude Code)").
 #[tauri::command]
 fn claude_version() -> Result<String, String> {
@@ -392,7 +404,9 @@ fn term_open(
     if !safe_token(&model, 64) {
         return Err("Modelo inválido".into());
     }
-    if !valid_effort(&effort) {
+    // "shell" é o terminal comum: abre o shell do usuário, sem Claude Code e sem esforço.
+    let is_shell = model == SHELL_MODEL;
+    if !is_shell && !valid_effort(&effort) {
         return Err("Esforço inválido".into());
     }
     // Sessões encerradas continuam no mapa até term_close, então o id segue reservado.
@@ -413,12 +427,20 @@ fn term_open(
         std::env::var("HOME").unwrap_or_default(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let mut cmd = CommandBuilder::new(claude_bin());
-    cmd.args(["--model", model.as_str(), "--effort", effort.as_str()]);
-    if let Ok(settings) = ensure_statusline() {
-        cmd.arg("--settings");
-        cmd.arg(settings);
-    }
+    let mut cmd = if is_shell {
+        // Shell de login: carrega o PATH do usuário, como um terminal normal.
+        let mut c = CommandBuilder::new(shell_bin());
+        c.arg("-l");
+        c
+    } else {
+        let mut c = CommandBuilder::new(claude_bin());
+        c.args(["--model", model.as_str(), "--effort", effort.as_str()]);
+        if let Ok(settings) = ensure_statusline() {
+            c.arg("--settings");
+            c.arg(settings);
+        }
+        c
+    };
     cmd.cwd(&root);
     cmd.env("TERM", "xterm-256color");
     cmd.env("PATH", path);
@@ -426,7 +448,7 @@ fn term_open(
     let child = pair
         .slave
         .spawn_command(cmd)
-        .map_err(|e| format!("Não consegui abrir o Claude Code: {e}"))?;
+        .map_err(|e| format!("Não consegui abrir o terminal: {e}"))?;
     drop(pair.slave);
 
     let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
@@ -527,7 +549,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{id_taken, inside_root, safe_token, valid_effort, valid_hash};
+    use super::{id_taken, inside_root, safe_token, shell_bin, valid_effort, valid_hash, SHELL_MODEL};
     use std::collections::HashMap;
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -631,6 +653,13 @@ mod tests {
         assert!(safe_token("claude-sonnet-5-6", 64));
         assert!(safe_token("t1a2b3c4", 64));
         assert!(safe_token("a.b_c-1", 64));
+    }
+
+    #[test]
+    fn terminal_comum_usa_modelo_reservado_sem_esforco() {
+        assert!(safe_token(SHELL_MODEL, 64));
+        assert!(!valid_effort(SHELL_MODEL));
+        assert!(!shell_bin().as_os_str().is_empty());
     }
 
     #[test]

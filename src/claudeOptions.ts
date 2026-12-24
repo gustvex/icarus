@@ -26,6 +26,21 @@ export const DEFAULT_EFFORT = "high";
 export const modelName = (id: string) => MODELS.find((m) => m.id === id)?.name ?? id;
 export const effortName = (id: string) => EFFORTS.find((e) => e.id === id)?.name ?? id;
 
+/** Modelo reservado para o terminal comum (shell). Igual a SHELL_MODEL em src-tauri/src/lib.rs. */
+export const SHELL_MODEL = "shell";
+export const isShell = (model: string) => model === SHELL_MODEL;
+
+/** Nome do terminal na aba e no cabeçalho: "Claude Opus 5.6" ou "Terminal comum". */
+export const sessionName = (model: string) => (isShell(model) ? "Terminal comum" : `Claude ${modelName(model)}`);
+
+/** Opções do seletor de "+" (uma lista só, com setas e Enter). A primeira é a padrão. */
+export const PRESETS: { id: string; label: string; model: string; effort: string }[] = [
+  { id: "sonnet-alto", label: "Sonnet 5.6 · Alto", model: DEFAULT_MODEL, effort: DEFAULT_EFFORT },
+  { id: "opus-muito-alto", label: "Opus 5.6 · Muito alto", model: "claude-opus-5-6", effort: "xhigh" },
+  { id: "haiku-baixo", label: "Haiku 5.5 · Baixo", model: "claude-haiku-5-5", effort: "low" },
+  { id: "terminal", label: "Terminal comum", model: SHELL_MODEL, effort: "" },
+];
+
 /** Escolha feita nas perguntas ao abrir um terminal. "+" e Ctrl+` usam esta escolha. */
 export type Choice = { model: string; effort: string };
 
@@ -34,6 +49,7 @@ const CHOICE_KEY = "minicode.termChoice";
 export function loadChoice(): Choice | null {
   try {
     const raw = JSON.parse(localStorage.getItem(CHOICE_KEY) ?? "null");
+    if (raw && raw.model === SHELL_MODEL) return { model: SHELL_MODEL, effort: "" };
     if (
       raw &&
       MODELS.some((m) => m.id === raw.model) &&

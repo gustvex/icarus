@@ -589,8 +589,8 @@ code {
 }
 
 .pill-add {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border-radius: 999px;
   line-height: 1;
@@ -605,15 +605,12 @@ code {
   background: var(--bg-0);
 }
 
+/* Corpo de cada terminal, dentro do seu painel (ver .term-pane abaixo). */
 .term-slot {
-  position: absolute;
-  inset: 0;
-  display: none;
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 8px 10px;
-}
-
-.term-slot.active {
-  display: block;
 }
 
 .term-host {
@@ -2272,4 +2269,65 @@ kbd {
 
 .tree-row.file.git-del .tree-name {
   color: var(--error);
+}
+
+/* ----- Terminais lado a lado (design v1, itens 16 a 19) ----- */
+
+/* Os terminais dividem a área em colunas iguais, separadas por uma linha de 1 px. */
+.term-row {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 1px;
+  background: var(--border);
+}
+
+.term-pane {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-0);
+}
+
+/* Cabeçalho de cada terminal: 36 px, com nome, seletor (só Claude) e fechar. */
+.term-pane-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 36px;
+  padding: 0 8px 0 12px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  min-width: 0;
+}
+
+.term-pane-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.term-pane.active .term-pane-title {
+  color: var(--text-strong);
+}
+
+.term-pane-head .model-btn {
+  height: 28px;
+  box-sizing: border-box;
+}
+
+/* Ponto de encaixe do mascote: sem desenho, não ocupa espaço. */
+.mascote-slot {
+  display: inline-block;
+  flex: none;
+}
+
+.mascote-slot:empty {
+  display: none;
 }
