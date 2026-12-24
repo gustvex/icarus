@@ -1591,6 +1591,15 @@ button.primary:hover:not(:disabled) {
   display: block;
 }
 
+/* Aba Grafo: mesma base da barra lateral, no canto inferior esquerdo (240 px, como a barra). */
+.graph-foot {
+  align-self: flex-start;
+  width: 240px;
+  box-sizing: border-box;
+  margin-top: 0;
+  border-right: 1px solid var(--glass-line);
+}
+
 /* Abre para cima e para a direita, a partir do botão; fica dentro da janela. */
 .sidebar-foot .popover {
   top: auto;

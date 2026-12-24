@@ -51,6 +51,7 @@ const NODE_R = 6; // nó de 12 px
 const MAIN_COLOR = "#ffb547";
 const MAIN_W = 5;
 const ARM_W = 3;
+const CORNER_R = 14; // raio da curva onde o braço deixa a main (12 a 16 px)
 const ARM_ON_W = 5;
 const DIM = 0.4;
 /** Altura de cada linha de PR no bloco do canto, e o que ocupa fora da lista (título, margens). */
@@ -241,12 +242,23 @@ function GraphLines({
     const dim = selected !== null && !isSel;
     const lowest = rows.length ? Math.max(...rows) : tipRow;
     // Sai da main na linha do commit de origem, segue reto até a linha da ponta.
-    const d =
-      forkRow !== undefined
-        ? `M ${laneX(0)} ${rowY(forkRow)} L ${x} ${rowY(forkRow)} L ${x} ${rowY(tipRow)}`
-        : rows.length
+    // Na saída da main, o canto vira curva (raio CORNER_R), sem quina.
+    let d: string | null;
+    if (forkRow !== undefined) {
+      const yF = rowY(forkRow);
+      const yT = rowY(tipRow);
+      const r = Math.min(CORNER_R, Math.abs(yF - yT), x - laneX(0));
+      if (r > 0) {
+        const s = Math.sign(yT - yF);
+        d = `M ${laneX(0)} ${yF} L ${x - r} ${yF} Q ${x} ${yF} ${x} ${yF + s * r} L ${x} ${yT}`;
+      } else {
+        d = `M ${laneX(0)} ${yF} L ${x} ${yF} L ${x} ${yT}`;
+      }
+    } else {
+      d = rows.length
           ? `M ${x} ${rowY(lowest)} L ${x} ${rowY(tipRow)}`
           : null;
+    }
     if (!d) return;
     items.push(
       <g key={`arm-${arm.pr.number}`} opacity={dim ? DIM : 1}>
