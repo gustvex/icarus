@@ -14,7 +14,7 @@
   --accent: #f8f7f7;
 
   --success: #8fb39a;
-  --warning: #c9b07a;
+  --warning: #c9ccd4;
   --error: #d09292;
   --info: #8fa9c6;
   --keyword: #b9b2d8;
@@ -2486,6 +2486,13 @@ kbd {
 /* Arquivo com alteração no Git: só o nome muda de cor; o ícone segue neutro. */
 .tree-row.file.git-mod .tree-name {
   color: var(--warning);
+}
+
+/* Aviso também por texto: marca "M" no fim do nome, sem depender só da cor. */
+.tree-row.file.git-mod .tree-name::after {
+  content: " M";
+  color: var(--warning);
+  font-weight: 600;
 }
 
 .tree-row.file.git-new .tree-name {

@@ -75,7 +75,7 @@ const GRAFITE: Theme = {
   colors: {
     bg0: "#17181e", bg1: "#1e2027", bg2: "#2a2c33", bg3: "#2e3036", border: "#3a3d45", selection: "#3a3d45",
     textStrong: "#f8f7f7", text: "#cfcfcf", text2: "#aaaaae", textMuted: "#9a9ca2", accent: "#f8f7f7",
-    success: "#8fb39a", warning: "#c9b07a", error: "#d09292", info: "#8fa9c6",
+    success: "#8fb39a", warning: "#c9ccd4", error: "#d09292", info: "#8fa9c6",
     keyword: "#b9b2d8", string: "#a9c2a0", number: "#d1b48c", function: "#a8bfd6", type: "#9fc4c0", comment: "#868991",
     termBg: "#17181e", termFg: "#cfcfcf",
     ansi0: "#2a2c33", ansi1: "#d09292", ansi2: "#8fb39a", ansi3: "#c9b07a",
