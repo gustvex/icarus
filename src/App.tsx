@@ -397,6 +397,8 @@ export default function App() {
         setView("graph");
         break;
       case "settings":
+        // Na aba Grafo a barra lateral está oculta (onde fica o botão de Ajustes): volta para o editor.
+        if (view === "graph") setView("editor");
         setSettingsOpen(true);
         break;
       case "themes":
@@ -511,6 +513,51 @@ export default function App() {
               <p className="muted">Abra uma pasta para ver os arquivos.</p>
             )}
           </div>
+          <div className="sidebar-foot">
+            <div className="settings-wrap" ref={settingsRef}>
+              <button
+                className="icon-btn"
+                onClick={() => setSettingsOpen((v) => !v)}
+                aria-label="Ajustes"
+                aria-expanded={settingsOpen}
+                title={tooltip("Ajustes")}
+              >
+                <Icon name="gear" />
+              </button>
+              {settingsOpen && (
+                <div className="popover" role="dialog" aria-label="Ajustes">
+                  <div className="popover-title">Perguntas ao abrir terminal</div>
+                  {(
+                    [
+                      ["tela", "Na tela", "Janela com lista para escolher"],
+                      ["terminal", "No terminal", "Lista com setas dentro de um terminal"],
+                    ] as [AskMode, string, string][]
+                  ).map(([mode, label, sub]) => (
+                    <button
+                      key={mode}
+                      role="radio"
+                      aria-checked={askMode === mode}
+                      className={`popover-choice ${askMode === mode ? "picked" : ""}`}
+                      onClick={() => chooseMode(mode)}
+                    >
+                      <span className="choice-title">{label}</span>
+                      <span className="choice-sub">{sub}</span>
+                    </button>
+                  ))}
+                  <button
+                    className="popover-choice"
+                    onClick={() => {
+                      setSettingsOpen(false);
+                      setThemesOpen(true);
+                    }}
+                  >
+                    <span className="choice-title">Temas...</span>
+                    <span className="choice-sub">Cores do app, do editor e do terminal</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
         </aside>
 
         <div
@@ -545,49 +592,6 @@ export default function App() {
               <button onClick={requestTerminal} disabled={!root} title={tooltip("Novo terminal", SHORTCUTS.newTerminal)}>
                 <Icon name="plus" /> Terminal
               </button>
-              <div className="settings-wrap" ref={settingsRef}>
-                <button
-                  className="icon-btn"
-                  onClick={() => setSettingsOpen((v) => !v)}
-                  aria-label="Ajustes"
-                  aria-expanded={settingsOpen}
-                  title={tooltip("Ajustes")}
-                >
-                  <Icon name="gear" />
-                </button>
-                {settingsOpen && (
-                  <div className="popover glass" role="dialog" aria-label="Ajustes">
-                    <div className="popover-title">Perguntas ao abrir terminal</div>
-                    {(
-                      [
-                        ["tela", "Na tela", "Janela com lista para escolher"],
-                        ["terminal", "No terminal", "Lista com setas dentro de um terminal"],
-                      ] as [AskMode, string, string][]
-                    ).map(([mode, label, sub]) => (
-                      <button
-                        key={mode}
-                        role="radio"
-                        aria-checked={askMode === mode}
-                        className={`popover-choice ${askMode === mode ? "picked" : ""}`}
-                        onClick={() => chooseMode(mode)}
-                      >
-                        <span className="choice-title">{label}</span>
-                        <span className="choice-sub">{sub}</span>
-                      </button>
-                    ))}
-                    <button
-                      className="popover-choice"
-                      onClick={() => {
-                        setSettingsOpen(false);
-                        setThemesOpen(true);
-                      }}
-                    >
-                      <span className="choice-title">Temas...</span>
-                      <span className="choice-sub">Cores do app, do editor e do terminal</span>
-                    </button>
-                  </div>
-                )}
-              </div>
             </div>
           </div>
 

@@ -275,6 +275,9 @@ code {
 
 .sidebar {
   border-right: 1px solid var(--glass-line);
+  /* Acima do terminal: o popover de Ajustes sai da barra lateral por cima da área de terminais. */
+  position: relative;
+  z-index: 45;
 }
 
 .panel {
@@ -1567,6 +1570,33 @@ button.primary:hover:not(:disabled) {
 
 .settings-wrap {
   position: relative;
+}
+
+/* Ajustes na base da barra lateral, com o ícone centrado (como no VS Code). */
+.sidebar-foot {
+  flex: none;
+  margin-top: auto;
+  display: flex;
+  justify-content: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--glass-line);
+}
+
+.sidebar-foot .icon-btn {
+  width: 32px;
+  height: 32px;
+}
+
+.sidebar-foot .icon-btn svg {
+  display: block;
+}
+
+/* Abre para cima e para a direita, a partir do botão; fica dentro da janela. */
+.sidebar-foot .popover {
+  top: auto;
+  right: auto;
+  left: 0;
+  bottom: calc(100% + 8px);
 }
 
 .popover {
