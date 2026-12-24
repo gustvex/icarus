@@ -48,7 +48,8 @@ const GRAPH_PAD = 30;
 /** Distância horizontal entre a main e cada braço. */
 const LANE_STEP = 44;
 const NODE_R = 6; // nó de 12 px
-const MAIN_COLOR = "#ffb547";
+// Acento neutro (var(--accent)), sem âmbar. Em SVG vai por style: atributo como stroke não lê var().
+const MAIN_COLOR = "var(--accent)";
 const MAIN_W = 5;
 const ARM_W = 3;
 const CORNER_R = 14; // raio da curva onde o braço deixa a main (12 a 16 px)
@@ -215,7 +216,7 @@ function GraphLines({
   const height = graph.shown.length * ROW;
   const items: ReactElement[] = [];
 
-  // Main: âmbar, 5 px, com brilho; para no último commit da main.
+  // Main: acento (var(--accent)), 5 px, com brilho; para no último commit da main.
   if (graph.mainTop !== null && graph.mainBottom !== null) {
     items.push(
       <line
@@ -224,7 +225,7 @@ function GraphLines({
         y1={rowY(graph.mainTop)}
         x2={laneX(0)}
         y2={rowY(graph.mainBottom)}
-        stroke={MAIN_COLOR}
+        style={{ stroke: MAIN_COLOR }}
         strokeWidth={MAIN_W}
         strokeLinecap="round"
         filter="url(#bg-glow)"
@@ -293,7 +294,7 @@ function GraphLines({
         cx={laneX(0)}
         cy={rowY(i)}
         r={NODE_R}
-        fill={MAIN_COLOR}
+        style={{ fill: MAIN_COLOR }}
         stroke={colors.bg1}
         strokeWidth={2}
       />,

@@ -49,8 +49,8 @@ function WorktreeMap({ items }: { items: WorktreeStatus[] }) {
   const H = 110 + arms.length * ROW + 30;
   return (
     <svg className="wt-map" width="100%" height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
-      <line x1={X_MAIN} y1={24} x2={X_MAIN} y2={H} stroke="#ffb547" strokeWidth={5} />
-      <circle cx={X_MAIN} cy={50} r={8} fill="none" stroke="#ffb547" strokeWidth={3} />
+      <line x1={X_MAIN} y1={24} x2={X_MAIN} y2={H} style={{ stroke: "var(--accent)" }} strokeWidth={5} />
+      <circle cx={X_MAIN} cy={50} r={8} fill="none" style={{ stroke: "var(--accent)" }} strokeWidth={3} />
       <text x={X_MAIN + 18} y={54} className="wt-map-label">
         {items[0]?.branch ?? "sem branch"}
       </text>

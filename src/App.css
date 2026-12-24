@@ -2660,7 +2660,7 @@ kbd {
 }
 
 .wt-card.current {
-  border-color: #ffb547;
+  border-color: var(--accent);
 }
 
 .wt-card-head {
