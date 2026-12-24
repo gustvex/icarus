@@ -259,6 +259,12 @@
   stroke: var(--neo-trilho);
 }
 
+/* Sem dados não há arco: o trilho precisa aparecer sozinho. */
+.usage-ring.none .usage-ring-track {
+  stroke: var(--neo-texto-2);
+  stroke-opacity: 0.55;
+}
+
 .usage-ring-arc {
   stroke: var(--success);
 }

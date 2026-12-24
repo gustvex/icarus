@@ -507,7 +507,7 @@ function UsageView({
       ) : (
         <>
           <UsageRow label="Sessão restante" win={rl.five_hour} />
-          <UsageRow label="Por semana restante" win={rl.seven_day} />
+          <UsageRow label="Semana restante" win={rl.seven_day} />
         </>
       )}
     </div>

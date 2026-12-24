@@ -37,9 +37,9 @@ export function TerminalChooser({ onDone, onCancel }: Props) {
       cursorBlink: false,
       fontFamily: 'ui-monospace, Menlo, "SF Mono", monospace',
       fontSize: 13,
-      // Tamanho do conteúdo: a lista tem poucas linhas curtas.
-      cols: 60,
-      rows: 8,
+      // Do tamanho do conteúdo: título, linha vazia e as opções.
+      cols: 52,
+      rows: PRESETS.length + 2,
       theme: { ...tema, background: solido, cursorAccent: solido },
     });
     term.open(host);
@@ -50,7 +50,8 @@ export function TerminalChooser({ onDone, onCancel }: Props) {
 
     // Redesenha a tela inteira a cada tecla: simples e sem resíduos de linhas anteriores.
     const draw = () => {
-      let out = "\x1b[2J\x1b[H";
+      // Sem cursor: nada é digitado aqui.
+      let out = "\x1b[?25l\x1b[2J\x1b[H";
       out += `${BOLD}Abrir com${RESET} ${DIM}· ↑ ↓ escolhem · Enter abre · Esc cancela${RESET}\r\n\r\n`;
       PRESETS.forEach((p, i) => {
         const tag = i === 0 ? `  ${DIM}predefinido${RESET}` : "";
@@ -60,7 +61,8 @@ export function TerminalChooser({ onDone, onCancel }: Props) {
           out += `  ${p.label}${tag}\r\n`;
         }
       });
-      term.write(out);
+      // Sem a última quebra de linha, para a tela não rolar.
+      term.write(out.slice(0, -2));
     };
 
     const input = term.onData((data) => {
@@ -91,7 +93,7 @@ export function TerminalChooser({ onDone, onCancel }: Props) {
   }, []);
 
   return (
-    <Modal aberto titulo="Novo terminal" onFechar={onCancel} largura="g">
+    <Modal aberto titulo="Novo terminal" onFechar={onCancel}>
       <div className="chooser-term" ref={hostRef} />
     </Modal>
   );

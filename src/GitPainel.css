@@ -185,6 +185,12 @@
   padding: 0 10px 0 4px;
   min-width: 0;
   flex: 1;
+  container-type: inline-size;
+}
+@container (max-width: 219px) {
+  .gp-hash {
+    display: none;
+  }
 }
 .gp-commits li {
   display: flex;

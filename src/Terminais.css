@@ -1,4 +1,4 @@
-/* Terminais: abas, cabeçalho, estado vazio, orquestrador e seletores. Neomorfismo com os tokens do neo.css. */
+/* Terminais: abas, cabeçalho, estado vazio e seletores. Neomorfismo com os tokens do neo.css. */
 
 .term-surface {
   flex: 1;
@@ -11,16 +11,18 @@
   position: relative;
   flex: 1;
   min-height: 0;
-  background: var(--bg-0);
 }
 
 /* ----- Faixa de abas: a mesma linguagem do menu principal ----- */
 
+/* Mesma altura dos cabeçalhos das colunas e da faixa de abas do editor. */
 .term-bar {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  height: var(--alt-cabecalho);
+  padding: 0 10px;
   background: var(--bg-neo);
 }
 
@@ -140,7 +142,6 @@ button.term-aba-fechar:hover {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: var(--bg-0);
   container-type: inline-size;
 }
 
@@ -150,8 +151,8 @@ button.term-aba-fechar:hover {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  height: var(--bar-h);
-  padding: 0 8px 0 12px;
+  height: var(--ui-alt-g);
+  padding: 0 8px 0 18px; /* o nome alinha com o texto do terminal */
   background: var(--bg-neo);
   font-size: var(--ui-texto);
 }
@@ -188,11 +189,48 @@ button.term-aba-fechar:hover {
   }
 }
 
+/* Faixa sob o cabeçalho: outra pasta ou sessão encerrada. */
+.term-aviso {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: var(--ui-alt-m);
+  margin: 0 8px 8px;
+  padding: 4px 4px 4px 10px;
+  border-radius: var(--neo-r-item-menu);
+  box-shadow: var(--neo-afundado);
+  color: var(--neo-texto);
+  font-size: var(--ui-texto-p);
+}
+
+/* Sem espaço, o botão desce; o texto só corta se nem sozinho couber. */
+.term-aviso-texto {
+  flex: 1 0 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.term-aviso-texto.erro {
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+
+.term-aviso > .ui-botao {
+  margin-left: auto;
+}
+
+/* A tela do terminal ocupa o mesmo lugar do editor dentro do cartão do centro. */
 .term-slot {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
+  margin: 0 8px 8px;
   padding: 8px 10px;
+  border-radius: var(--neo-r-quadrado);
+  background: var(--term-bg, var(--bg-0));
+  overflow: hidden;
 }
 
 .term-host {
@@ -308,133 +346,6 @@ button.term-aba-fechar:hover {
   justify-content: center;
   gap: 12px;
   padding: 6px;
-}
-
-/* ----- Modo orquestrador: centro grande e filhos em cartões embaixo ----- */
-
-.orq {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.orq-centro {
-  flex: 1 1 0;
-  min-height: 0;
-}
-
-.orq-filhos {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 42%;
-  padding: 10px 8px;
-  overflow: auto;
-  background: var(--bg-neo);
-}
-
-.orq-filhos-cab {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  padding: 0 6px;
-}
-
-.orq-filhos-titulo {
-  color: var(--neo-texto);
-  font-size: var(--ui-texto);
-  font-weight: 600;
-}
-
-.orq-cartoes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
-  gap: 14px;
-  padding: 6px;
-}
-
-.orq-cartao {
-  display: flex;
-  gap: 10px;
-  min-width: 0;
-  padding: 12px;
-  border-radius: var(--neo-r-card);
-  background: var(--bg-neo);
-  box-shadow: var(--neo-elevado-pequeno);
-  cursor: pointer;
-  text-align: left;
-}
-
-.orq-cartao:hover {
-  box-shadow: var(--neo-hover);
-}
-
-.orq-cartao:active {
-  box-shadow: var(--neo-afundado);
-}
-
-.orq-cartao:focus-visible {
-  outline: var(--neo-foco-largura) solid var(--accent);
-  outline-offset: var(--neo-foco-folga);
-}
-
-.orq-cartao-corpo {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.orq-cartao-topo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  min-width: 0;
-}
-
-.orq-cartao-cor {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.orq-cartao-nome {
-  flex: 1 0 auto;
-  color: var(--neo-texto);
-  font-size: var(--ui-texto);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.orq-cartao-modelo,
-.orq-cartao-rodape {
-  color: var(--neo-texto-2);
-  font-size: var(--ui-texto-p);
-}
-
-.orq-ultima {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 4px 8px;
-  border-radius: var(--neo-r-chip-letra);
-  box-shadow: var(--neo-afundado);
-  color: var(--neo-texto-2);
-  font-family: ui-monospace, Menlo, "SF Mono", monospace;
-  font-size: var(--ui-texto-p);
-}
-
-.orq-cartao-rodape {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 8px;
 }
 
 /* ----- Modal de novo terminal e seletor do "+" ----- */
