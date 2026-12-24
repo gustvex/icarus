@@ -97,6 +97,12 @@ export function TerminalSurface({
   onChangeModel,
   onChangeEffort,
 }: SurfaceProps) {
+  // Terminais comuns à esquerda e Claude à direita, na mesma faixa; dentro de cada grupo segue a criação.
+  const panes = [
+    ...sessions.filter((s) => isShell(s.model)),
+    ...sessions.filter((s) => !isShell(s.model)),
+  ];
+
   return (
     <div className="term-surface">
       <div className="term-bar">
@@ -141,7 +147,7 @@ export function TerminalSurface({
         )}
         {sessions.length > 0 && (
           <div className="term-row">
-            {sessions.map((s) => {
+            {panes.map((s) => {
               const name = sessionName(s.model);
               const isActive = s.id === activeId;
               return (
