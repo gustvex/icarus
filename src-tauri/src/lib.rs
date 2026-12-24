@@ -380,6 +380,38 @@ fn git_worktrees(state: State<AppState>) -> Result<Vec<WorktreeStatus>, String> 
     Ok(out)
 }
 
+/// Nome de branch seguro para `git worktree add -b`: sem opções (não começa com "-"), sem "..",
+/// sem barras repetidas e só com letras, números, "-", "_", "." e "/".
+fn valid_branch(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 100
+        && !s.starts_with('-')
+        && !s.starts_with('/')
+        && !s.ends_with('/')
+        && !s.ends_with('.')
+        && !s.contains("..")
+        && !s.contains("//")
+        && !s.contains(".lock")
+        && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c))
+}
+
+/// Cria uma worktree com branch nova, a partir da main, numa pasta `wt-<branch>` ao lado do repo.
+#[tauri::command]
+fn git_worktree_add(branch: String, state: State<AppState>) -> Result<String, String> {
+    if !valid_branch(&branch) {
+        return Err("Nome de branch inválido. Use letras, números, -, _, . e /.".into());
+    }
+    let root = root_of(&state)?;
+    let parent = root.parent().ok_or("A pasta do repositório não tem pasta pai")?;
+    let folder = format!("wt-{}", branch.replace('/', "-"));
+    let path = parent.join(&folder);
+    if path.exists() {
+        return Err(format!("Já existe uma pasta {folder} ao lado do repositório."));
+    }
+    run_cmd(Command::new("git").arg("-C").arg(&root).args(["worktree", "add", "-b", branch.as_str()]).arg(&path).arg(MAIN_BRANCH))?;
+    Ok(path.display().to_string())
+}
+
 #[tauri::command]
 fn github_prs(state: State<AppState>) -> Result<String, String> {
     let root = root_of(&state)?;
@@ -672,6 +704,7 @@ pub fn run() {
             git_graph,
             git_commit_files,
             git_worktrees,
+            git_worktree_add,
             github_prs,
             github_pr_detail,
             term_open,
@@ -688,7 +721,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{id_taken, inside_root, safe_token, shell_bin, valid_effort, valid_hash, SHELL_MODEL};
+    use super::{id_taken, inside_root, safe_token, shell_bin, valid_branch, valid_effort, valid_hash, SHELL_MODEL};
     use std::collections::HashMap;
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -872,5 +905,15 @@ worktree /repo.git\nbare\n";
         assert_eq!(super::parse_count("0"), Some(0));
         assert_eq!(super::parse_count("fatal: bad revision"), None);
         assert_eq!(super::parse_count(""), None);
+    }
+
+    #[test]
+    fn valid_branch_aceita_nomes_comuns_e_recusa_opcoes_e_caminhos_ruins() {
+        for ok in ["feat/login", "fix-porta_1.2", "main"] {
+            assert!(valid_branch(ok), "deveria aceitar {ok:?}");
+        }
+        for ruim in ["", "-x", "--force", "a..b", "a//b", "/a", "a/", "a.", "a b", "a;rm", "$(id)", "a.lock", "é"] {
+            assert!(!valid_branch(ruim), "deveria recusar {ruim:?}");
+        }
     }
 }
