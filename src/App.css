@@ -672,9 +672,11 @@ code {
   gap: 8px;
   padding: 12px;
   border-radius: 14px;
-  background: var(--bg-1);
-  border: 1px solid var(--border);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  background: var(--glass-fill), color-mix(in srgb, var(--bg-1) 80%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-shine), 0 18px 44px rgba(0, 0, 0, 0.45);
   animation: fade-in 120ms ease-out;
 }
 
@@ -1083,10 +1085,12 @@ button.primary:hover:not(:disabled) {
   max-height: 62%;
   overflow: auto;
   padding: 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-line);
   border-radius: 10px;
-  background: var(--bg-1);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+  background: var(--glass-fill), color-mix(in srgb, var(--bg-1) 80%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shine), 0 14px 36px rgba(0, 0, 0, 0.5);
 }
 
 .detail-body {
@@ -1231,15 +1235,19 @@ button.primary:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
+/* A mensagem do commit tem prioridade: ela ocupa o espaço livre e só encolhe quando a data não cabe mais. */
 .graph-subject {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: 6em;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .graph-meta {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 4.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 11px;
   color: var(--text-muted);
 }
@@ -1490,10 +1498,11 @@ button.primary:hover:not(:disabled) {
   gap: 4px;
   padding: 10px;
   border-radius: 14px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--bg-2) 98%, transparent), color-mix(in srgb, var(--bg-1) 98%, transparent));
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 16px 40px rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--glass-line);
+  background: var(--glass-fill), color-mix(in srgb, var(--bg-1) 80%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shine), 0 16px 40px rgba(0, 0, 0, 0.4);
 }
 
 .popover-title {
@@ -1661,7 +1670,11 @@ button.primary:hover:not(:disabled) {
   position: fixed;
   z-index: 60;
   width: 300px;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--glass-line);
+  background: var(--glass-fill), color-mix(in srgb, var(--bg-1) 80%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shine), 0 14px 36px rgba(0, 0, 0, 0.5);
   border-radius: 12px;
 }
 .usage-ring {
@@ -1874,4 +1887,32 @@ kbd {
   color: var(--text-muted);
   font-family: ui-monospace, Menlo, monospace;
   font-size: 11px;
+}
+
+/* Vidro nas superfícies flutuantes (detalhe do PR, Ajustes, modelo do terminal, uso do Claude).
+   Usa só variáveis do tema: a cor de base vem de --bg-1, então funciona com qualquer tema.
+   Ficam no fim do arquivo para vencer as regras de cada superfície. */
+@media (prefers-reduced-transparency: reduce) {
+  .graph-pop,
+  .popover,
+  .model-pop,
+  .usage-popover {
+    background: var(--bg-1);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Navegador sem backdrop-filter: as mesmas superfícies ficam sólidas, sem perder a leitura. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass,
+  .graph-pop,
+  .popover,
+  .model-pop,
+  .usage-popover,
+  .modal {
+    background: var(--bg-1);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
