@@ -66,8 +66,9 @@ const ANSI_NAMES = [
 ] as const;
 
 export const GRAFITE_ID = "grafite";
+export const DEFAULT_ID = "dracula";
 
-// Grafite: a paleta aprovada do logo (icarus-design/paleta.md). É o padrão.
+// Grafite: a paleta aprovada do logo (icarus-design/paleta.md).
 const GRAFITE: Theme = {
   id: GRAFITE_ID,
   name: "Icarus Grafite",
@@ -95,14 +96,14 @@ const DRACULA: Theme = {
   colors: {
     bg0: "#21222c", bg1: "#282a36", bg2: "#313442", bg3: "#3a3d4f", border: "#44475a", selection: "#44475a",
     textStrong: "#ffffff", text: "#f8f8f2", text2: "#c9cbe0", textMuted: "#9aa2c4", accent: "#bd93f9",
-    success: "#50fa7b", warning: "#ffb86c", error: "#ff5555", info: "#8be9fd",
+    success: "#50fa7b", warning: "#c9cbe0", error: "#ff5555", info: "#8be9fd",
     keyword: "#ff79c6", string: "#f1fa8c", number: "#bd93f9", function: "#50fa7b", type: "#8be9fd", comment: "#6272a4",
     termBg: "#21222c", termFg: "#f8f8f2",
     ansi0: "#21222c", ansi1: "#ff5555", ansi2: "#50fa7b", ansi3: "#f1fa8c",
     ansi4: "#bd93f9", ansi5: "#ff79c6", ansi6: "#8be9fd", ansi7: "#f8f8f2",
     ansi8: "#6272a4", ansi9: "#ff6e6e", ansi10: "#69ff94", ansi11: "#ffffa5",
     ansi12: "#d6acff", ansi13: "#ff92df", ansi14: "#a4ffff", ansi15: "#ffffff",
-    lane0: "#8be9fd", lane1: "#bd93f9", lane2: "#50fa7b", lane3: "#ffb86c", lane4: "#ff79c6", lane5: "#f1fa8c",
+    lane0: "#8be9fd", lane1: "#ff79c6", lane2: "#50fa7b", lane3: "#f8f8f2", lane4: "#8aa0e8", lane5: "#ff6e6e",
   },
 };
 
@@ -222,6 +223,13 @@ function rgbTriplet(hex: string): string {
   return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
 }
 
+/** Texto sobre o acento: escuro ou claro, o que contrastar mais. Se nenhum chegar a 4,5:1, preto ou branco. */
+export function onAccent(accent: string): string {
+  const pick = (dark: string, light: string) => (contrastRatio(dark, accent) >= contrastRatio(light, accent) ? dark : light);
+  const soft = pick("#17181e", "#ffffff");
+  return contrastRatio(soft, accent) >= MIN_CONTRAST ? soft : pick("#000000", "#ffffff");
+}
+
 /** Escreve as cores como variáveis CSS na raiz: a interface inteira muda sem recarregar. */
 export function applyTheme(theme: Theme): void {
   const style = document.documentElement.style;
@@ -230,6 +238,12 @@ export function applyTheme(theme: Theme): void {
   }
   // Vidro líquido: a camada translúcida usa a cor de fundo do tema.
   style.setProperty("--bg2-rgb", rgbTriplet(theme.colors.bg2));
+  // Neomorfismo: texto sobre o acento e as sombras dependem do fundo ser claro ou escuro.
+  const { bg1, accent } = theme.colors;
+  const claro = contrastRatio(bg1, "#000000") > contrastRatio(bg1, "#ffffff");
+  style.setProperty("--on-accent", onAccent(accent));
+  style.setProperty("--neo-luz", claro ? "rgba(255, 255, 255, 0.9)" : "rgba(255, 255, 255, 0.06)");
+  style.setProperty("--neo-sombra", claro ? "rgba(0, 0, 0, 0.16)" : "rgba(0, 0, 0, 0.45)");
 }
 
 /** Tema do terminal xterm a partir das cores do tema. */
@@ -252,7 +266,8 @@ export function terminalTheme(c: ThemeColors): ITheme {
 
 const STORAGE_KEY = "icarus.temas.v1";
 
-type Stored = { active: string; custom: Theme[] };
+// padraoDracula marca que a troca do padrão já foi feita: depois dela, escolher Grafite vale para sempre.
+type Stored = { active: string; custom: Theme[]; padraoDracula: true };
 
 function isTheme(v: unknown): v is Theme {
   if (!v || typeof v !== "object") return false;
@@ -263,14 +278,25 @@ function isTheme(v: unknown): v is Theme {
 function readStored(): Stored {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { active: GRAFITE_ID, custom: [] };
+    if (!raw) return { active: DEFAULT_ID, custom: [], padraoDracula: true };
     const parsed = JSON.parse(raw) as Partial<Stored>;
+    let active = typeof parsed.active === "string" ? parsed.active : DEFAULT_ID;
+    if (!parsed.padraoDracula) {
+      if (active === GRAFITE_ID) active = DEFAULT_ID;
+      // Grava sobre o conteúdo original, para não perder nenhum tema personalizado.
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...parsed, active, padraoDracula: true }));
+      } catch {
+        // Sem espaço para gravar: a migração roda de novo na próxima abertura.
+      }
+    }
     return {
-      active: typeof parsed.active === "string" ? parsed.active : GRAFITE_ID,
+      active,
       custom: Array.isArray(parsed.custom) ? parsed.custom.filter(isTheme).map((t) => ({ ...t, builtin: false })) : [],
+      padraoDracula: true,
     };
   } catch {
-    return { active: GRAFITE_ID, custom: [] };
+    return { active: DEFAULT_ID, custom: [], padraoDracula: true };
   }
 }
 
@@ -291,7 +317,7 @@ export function listThemes(): Theme[] {
 }
 
 export function findTheme(id: string): Theme {
-  return listThemes().find((t) => t.id === id) ?? GRAFITE;
+  return listThemes().find((t) => t.id === id) ?? DRACULA;
 }
 
 /** Tema em uso agora: o de pré-visualização (ao passar o mouse) ou o ativo. */
@@ -335,7 +361,8 @@ export function saveCustom(theme: Theme): void {
 
 export function deleteCustom(id: string): void {
   state = {
-    active: state.active === id ? GRAFITE_ID : state.active,
+    ...state,
+    active: state.active === id ? DEFAULT_ID : state.active,
     custom: state.custom.filter((t) => t.id !== id),
   };
   writeStored(state);
