@@ -48,3 +48,11 @@
   background: var(--accent);
   color: var(--bg-0);
 }
+
+/* Seletor do "+" (sprint 4, item 4): fundo sólido 100% opaco, mesma cor dos modais. Sem vidro nem desfoque. */
+.scrim .chooser {
+  background: var(--modal-solid);
+  border: 1px solid var(--modal-line);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
