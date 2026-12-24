@@ -2250,3 +2250,26 @@ kbd {
     backdrop-filter: none;
   }
 }
+
+/* ----- Visual v1 (sprint-3-visual): barras com a mesma altura e cor do Git na árvore ----- */
+
+/* Botões da barra superior, das visões e do rodapé: 28 px, todos iguais. */
+.topbar button,
+.view-bar button,
+.icon-btn {
+  height: 28px;
+  box-sizing: border-box;
+}
+
+/* Arquivo com alteração no Git: só o nome muda de cor; o ícone segue neutro. */
+.tree-row.file.git-mod .tree-name {
+  color: var(--warning);
+}
+
+.tree-row.file.git-new .tree-name {
+  color: var(--success);
+}
+
+.tree-row.file.git-del .tree-name {
+  color: var(--error);
+}

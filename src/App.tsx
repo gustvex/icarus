@@ -477,7 +477,7 @@ export default function App() {
         )}
         {root && branch && (
           <span className="root-branch" title={`Branch atual: ${branch}`}>
-            <Icon name="graph" size={12} />
+            <Icon name="graph" />
             {branch}
           </span>
         )}
@@ -535,7 +535,7 @@ export default function App() {
             </div>
             <div className="bar-right">
               <button onClick={() => setPalette(true)} title={tooltip("Lista de comandos", SHORTCUTS.palette)}>
-                Comandos
+                <Icon name="command" /> Comandos
               </button>
               <button onClick={requestTerminal} disabled={!root} title={tooltip("Novo terminal", SHORTCUTS.newTerminal)}>
                 <Icon name="plus" /> Terminal
