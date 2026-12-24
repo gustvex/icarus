@@ -281,15 +281,14 @@ export function TerminalSurface({
   const [centroId, setCentroId] = useState<string | null>(null);
   // Com orquestrador, o centro é o terminal escolhido (padrão: o orquestrador).
   const centro = orquestrador ? (sessions.find((s) => s.id === centroId) ?? orquestrador) : undefined;
-  const ativoId = centro ? centro.id : activeId;
+  // Regra: um terminal visível por vez. Sem orquestrador, é o da aba ativa (ou o primeiro, se nenhum estiver ativo).
+  const visivelId = centro ? centro.id : (sessions.find((s) => s.id === activeId) ?? sessions[0])?.id ?? null;
 
   const escolher = (id: string) => {
     if (orquestrador) setCentroId(id);
     onSelect(id);
   };
 
-  // Terminais comuns à esquerda e Claude à direita, na mesma faixa; dentro de cada grupo segue a criação.
-  const lado = [...sessions.filter((s) => isShell(s.model)), ...sessions.filter((s) => !isShell(s.model))];
   // Com orquestrador, ele é sempre a primeira aba.
   const abas = orquestrador ? [orquestrador, ...sessions.filter((s) => s !== orquestrador)] : sessions;
   const filhos = centro ? sessions.filter((s) => s.id !== centro.id) : [];
@@ -301,7 +300,7 @@ export function TerminalSurface({
           {abas.map((s) => {
             const name = nomeDe(s);
             const estado = vida.estados[s.id] ?? "parado";
-            const ativa = s.id === ativoId;
+            const ativa = s.id === visivelId;
             return (
               <div
                 key={s.id}
@@ -335,23 +334,36 @@ export function TerminalSurface({
           <TerminalVazio onOrquestrador={onOpenOrquestrador} onSimples={onOpenSimples} />
         )}
 
-        {sessions.length > 0 && centro && (
-          <div className="orq">
-            <section className="term-pane orq-centro active" aria-label={nomeDe(centro)}>
-              <header className="term-pane-head">
-                <CabecalhoPainel
-                  s={centro}
-                  estado={vida.estados[centro.id] ?? "parado"}
-                  onChangeModel={onChangeModel}
-                  onChangeEffort={onChangeEffort}
-                  onClose={onClose}
-                />
-              </header>
-              <div className="term-slot">
-                <TerminalPane id={centro.id} active />
-              </div>
-            </section>
+        {/* Todos os terminais ficam montados (o xterm guarda a tela); só o visível aparece. */}
+        {sessions.length > 0 && (
+          <div className={orquestrador ? "orq" : "term-row"}>
+            {sessions.map((s) => {
+              const visivel = s.id === visivelId;
+              return (
+                <section
+                  key={s.id}
+                  className={`term-pane ${visivel ? "active" : ""} ${visivel && orquestrador ? "orq-centro" : ""}`}
+                  aria-label={nomeDe(s)}
+                  style={visivel ? undefined : { display: "none" }}
+                  onMouseDown={() => onSelect(s.id)}
+                >
+                  <header className="term-pane-head">
+                    <CabecalhoPainel
+                      s={s}
+                      estado={vida.estados[s.id] ?? "parado"}
+                      onChangeModel={onChangeModel}
+                      onChangeEffort={onChangeEffort}
+                      onClose={onClose}
+                    />
+                  </header>
+                  <div className="term-slot">
+                    <TerminalPane id={s.id} active={visivel} />
+                  </div>
+                </section>
+              );
+            })}
 
+            {centro && (
             <div className="orq-filhos">
               <div className="orq-filhos-cab">
                 <span className="orq-filhos-titulo">Terminais filhos · {filhos.length}</span>
@@ -398,35 +410,7 @@ export function TerminalSurface({
                 })}
               </div>
             </div>
-          </div>
-        )}
-
-        {sessions.length > 0 && !centro && (
-          <div className="term-row">
-            {lado.map((s) => {
-              const isActive = s.id === activeId;
-              return (
-                <section
-                  key={s.id}
-                  className={`term-pane ${isActive ? "active" : ""}`}
-                  aria-label={nomeDe(s)}
-                  onMouseDown={() => onSelect(s.id)}
-                >
-                  <header className="term-pane-head">
-                    <CabecalhoPainel
-                      s={s}
-                      estado={vida.estados[s.id] ?? "parado"}
-                      onChangeModel={onChangeModel}
-                      onChangeEffort={onChangeEffort}
-                      onClose={onClose}
-                    />
-                  </header>
-                  <div className="term-slot">
-                    <TerminalPane id={s.id} active={isActive} />
-                  </div>
-                </section>
-              );
-            })}
+            )}
           </div>
         )}
       </div>

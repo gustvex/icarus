@@ -208,7 +208,8 @@ export default function App() {
     try {
       await invoke("term_open", { id, model, effort });
       setTerms((prev) => [...prev, { id, model, effort, ended: false, forma, papel }]);
-      setActiveTermId(id);
+      // O terminal novo entra como aba em segundo plano; a tela só muda quando o usuário clica nela.
+      setActiveTermId((cur) => cur ?? id);
       setView("terminals");
       setStatus(
         isShell(model) ? "Terminal comum aberto." : `Terminal aberto com Claude ${modelName(model)} · ${effortName(effort)}.`,
