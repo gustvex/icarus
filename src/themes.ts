@@ -95,14 +95,14 @@ const DRACULA: Theme = {
   colors: {
     bg0: "#21222c", bg1: "#282a36", bg2: "#313442", bg3: "#3a3d4f", border: "#44475a", selection: "#44475a",
     textStrong: "#ffffff", text: "#f8f8f2", text2: "#c9cbe0", textMuted: "#9aa2c4", accent: "#bd93f9",
-    success: "#50fa7b", warning: "#e8e9ee", error: "#ff5555", info: "#8be9fd",
+    success: "#50fa7b", warning: "#ffb86c", error: "#ff5555", info: "#8be9fd",
     keyword: "#ff79c6", string: "#f1fa8c", number: "#bd93f9", function: "#50fa7b", type: "#8be9fd", comment: "#6272a4",
     termBg: "#21222c", termFg: "#f8f8f2",
     ansi0: "#21222c", ansi1: "#ff5555", ansi2: "#50fa7b", ansi3: "#f1fa8c",
     ansi4: "#bd93f9", ansi5: "#ff79c6", ansi6: "#8be9fd", ansi7: "#f8f8f2",
     ansi8: "#6272a4", ansi9: "#ff6e6e", ansi10: "#69ff94", ansi11: "#ffffa5",
     ansi12: "#d6acff", ansi13: "#ff92df", ansi14: "#a4ffff", ansi15: "#ffffff",
-    lane0: "#8be9fd", lane1: "#bd93f9", lane2: "#50fa7b", lane3: "#8ec5c9", lane4: "#ff79c6", lane5: "#f1fa8c",
+    lane0: "#8be9fd", lane1: "#bd93f9", lane2: "#50fa7b", lane3: "#ffb86c", lane4: "#ff79c6", lane5: "#f1fa8c",
   },
 };
 
@@ -115,14 +115,14 @@ const NORD: Theme = {
   colors: {
     bg0: "#272c36", bg1: "#2e3440", bg2: "#3b4252", bg3: "#434c5e", border: "#4c566a", selection: "#434c5e",
     textStrong: "#eceff4", text: "#d8dee9", text2: "#c4ccdb", textMuted: "#a3adbf", accent: "#88c0d0",
-    success: "#a3be8c", warning: "#e8e9ee", error: "#d08790", info: "#81a1c1",
+    success: "#a3be8c", warning: "#ebcb8b", error: "#d08790", info: "#81a1c1",
     keyword: "#81a1c1", string: "#a3be8c", number: "#c39ac0", function: "#88c0d0", type: "#8fbcbb", comment: "#8790a6",
     termBg: "#272c36", termFg: "#d8dee9",
     ansi0: "#3b4252", ansi1: "#bf616a", ansi2: "#a3be8c", ansi3: "#ebcb8b",
     ansi4: "#81a1c1", ansi5: "#b48ead", ansi6: "#88c0d0", ansi7: "#e5e9f0",
     ansi8: "#4c566a", ansi9: "#bf616a", ansi10: "#a3be8c", ansi11: "#ebcb8b",
     ansi12: "#81a1c1", ansi13: "#b48ead", ansi14: "#8fbcbb", ansi15: "#eceff4",
-    lane0: "#88c0d0", lane1: "#81a1c1", lane2: "#a3be8c", lane3: "#8ec5c9", lane4: "#b48ead", lane5: "#8fbcbb",
+    lane0: "#88c0d0", lane1: "#81a1c1", lane2: "#a3be8c", lane3: "#ebcb8b", lane4: "#b48ead", lane5: "#8fbcbb",
   },
 };
 
