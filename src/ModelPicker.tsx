@@ -5,7 +5,7 @@ import { Ico } from "./Icons";
 import type { IconName } from "./iconSet";
 import { Botao, Campo, Dica, ItemLista, Lista, MenuSegmentado, Popover, type ItemMenu } from "./ui";
 
-/** Emblema do modelo (16 px). Terminal comum não tem emblema. */
+/** Emblema do modelo (16 px). Terminal simples não tem emblema. */
 const modelIcon = (id: string): IconName | null =>
   id.includes("opus") ? "modelo-opus" : id.includes("sonnet") ? "modelo-sonnet" : id.includes("haiku") ? "modelo-haiku" : id.includes("fable") ? "modelo-fable" : null;
 

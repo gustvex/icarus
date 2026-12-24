@@ -318,7 +318,7 @@ export default function App() {
       setActiveTermId((cur) => (naFrente ? id : (cur ?? id)));
       setView("terminals");
       setStatus(
-        isShell(model) ? "Terminal comum aberto." : `Terminal aberto com Claude ${modelName(model)} · ${effortName(effort)}.`,
+        isShell(model) ? "Terminal simples aberto." : `Terminal aberto com Claude ${modelName(model)} · ${effortName(effort)}.`,
       );
     } catch (e) {
       setStatus(String(e));
@@ -436,7 +436,7 @@ export default function App() {
     );
     setActiveTermId((cur) => (cur === term.id ? newId : cur));
     setStatus(
-      isShell(model) ? "Terminal comum reaberto." : `Terminal reaberto com Claude ${modelName(model)} · ${effortName(effort)}.`,
+      isShell(model) ? "Terminal simples reaberto." : `Terminal reaberto com Claude ${modelName(model)} · ${effortName(effort)}.`,
     );
   };
 

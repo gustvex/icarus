@@ -470,10 +470,10 @@ type LauncherProps = {
   onConfirm: (model: string, effort: string) => void;
 };
 
-const OPCOES = [...MODELS, { id: SHELL_MODEL, name: "Terminal comum" }];
+const OPCOES = [...MODELS, { id: SHELL_MODEL, name: "Terminal simples" }];
 
 /**
- * Modal com duas listas: modelo (ou terminal comum, que abre direto), depois esforço. Setas movem a linha destacada,
+ * Modal com duas listas: modelo (ou terminal simples, que abre direto), depois esforço. Setas movem a linha destacada,
  * Enter confirma e segue; Esc cancela. Nada é digitado.
  */
 export function TerminalLauncher({ onCancel, onConfirm }: LauncherProps) {
@@ -485,7 +485,7 @@ export function TerminalLauncher({ onCancel, onConfirm }: LauncherProps) {
 
   const pick = (i: number) => {
     if (step === 0) {
-      // O terminal comum não tem modelo nem esforço: abre direto.
+      // O terminal simples não tem modelo nem esforço: abre direto.
       if (isShell(OPCOES[i].id)) return onConfirm(SHELL_MODEL, "");
       setModel(OPCOES[i].id);
       setStep(1);
@@ -529,7 +529,7 @@ export function TerminalLauncher({ onCancel, onConfirm }: LauncherProps) {
     >
       <div className="launch-corpo">
         <p className="ui-nota">
-          {step === 0 ? "Escolha um modelo do Claude Code ou o terminal comum." : `2 de 2 · Escolha o esforço para ${modelName(model)}.`}
+          {step === 0 ? "Escolha um modelo do Claude Code ou o terminal simples." : `2 de 2 · Escolha o esforço para ${modelName(model)}.`}
         </p>
         <ChoiceList
           items={items}

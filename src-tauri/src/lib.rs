@@ -700,7 +700,7 @@ fn valid_effort(s: &str) -> bool {
     matches!(s, "low" | "medium" | "high" | "xhigh" | "max")
 }
 
-/// Modelo reservado para o terminal comum (shell), que não abre o Claude Code.
+/// Modelo reservado para o terminal simples (shell), que não abre o Claude Code.
 const SHELL_MODEL: &str = "shell";
 
 /// Shell do usuário ($SHELL); zsh se a variável não existir.
@@ -818,7 +818,7 @@ fn term_open(
     if !safe_token(&model, 64) {
         return Err("Modelo inválido".into());
     }
-    // "shell" é o terminal comum: abre o shell do usuário, sem Claude Code e sem esforço.
+    // "shell" é o terminal simples: abre o shell do usuário, sem Claude Code e sem esforço.
     let is_shell = model == SHELL_MODEL;
     if !is_shell && !valid_effort(&effort) {
         return Err("Esforço inválido".into());

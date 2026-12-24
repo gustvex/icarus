@@ -137,7 +137,7 @@ function varrer() {
     const medida = `(+${Math.max(0, w)}x +${Math.max(0, a)}y) `;
     if (corta) anotar(e.closest(".ui-dica-ancora") ? "CORTE com Dica" : "CORTE SEM DICA", e, medida);
     else if (rola) anotar("rolagem", e, medida);
-    else if (w > 1) anotar("vaza de lado", e, medida);
+    else if (w > 1) anotar("vaza de lado", e, `${medida}em ${e.parentElement?.className} `);
   }
   // Rótulos da interface em mais de uma linha.
   for (const e of document.querySelectorAll("button, [role=tab], .ui-chip, .pane-title, .section-title, .statusbar, h1, h2")) {
