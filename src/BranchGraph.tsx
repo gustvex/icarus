@@ -334,7 +334,8 @@ function GraphLines({
   return (
     <svg className="bg-svg" width={width} height={height} aria-hidden="true">
       <defs>
-        <filter id="bg-glow" x="-30%" y="-30%" width="160%" height="160%">
+        {/* Área do desenho inteira: a linha da main é vertical e teria área zero com a caixa do próprio traço. */}
+        <filter id="bg-glow" filterUnits="userSpaceOnUse" x={0} y={0} width={width} height={height}>
           <feGaussianBlur stdDeviation="2.5" result="brilho" />
           <feMerge>
             <feMergeNode in="brilho" />
