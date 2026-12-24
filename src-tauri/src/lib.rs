@@ -235,6 +235,53 @@ fn git_graph(state: State<AppState>) -> Result<String, String> {
     ]))
 }
 
+#[derive(Serialize)]
+pub struct BranchStat {
+    branch: String,
+    ahead: u32,
+    behind: u32,
+    fork: String,
+    ok: bool,
+}
+
+/// Compara cada branch de PR com a `main`: quantos commits ela tem à frente e atrás.
+#[tauri::command]
+fn git_branch_stats(branches: Vec<String>, state: State<AppState>) -> Result<Vec<BranchStat>, String> {
+    let root = root_of(&state)?;
+    let mut out = Vec::new();
+    for branch in branches.into_iter().take(40) {
+        let valid = !branch.is_empty()
+            && branch.len() <= 120
+            && branch.chars().all(|c| c.is_ascii_alphanumeric() || "-._/".contains(c))
+            && !branch.contains("..");
+        if !valid {
+            out.push(BranchStat { branch, ahead: 0, behind: 0, fork: String::new(), ok: false });
+            continue;
+        }
+        let counts = run_cmd(Command::new("git").arg("-C").arg(&root).args([
+            "rev-list",
+            "--left-right",
+            "--count",
+            &format!("main...{branch}"),
+        ]));
+        let fork = run_cmd(Command::new("git").arg("-C").arg(&root).args([
+            "merge-base",
+            "main",
+            &branch,
+        ]));
+        match (counts, fork) {
+            (Ok(c), Ok(f)) => {
+                let mut nums = c.split_whitespace().map(|n| n.parse::<u32>().unwrap_or(0));
+                let behind = nums.next().unwrap_or(0);
+                let ahead = nums.next().unwrap_or(0);
+                out.push(BranchStat { branch, ahead, behind, fork: f.trim().to_string(), ok: true });
+            }
+            _ => out.push(BranchStat { branch, ahead: 0, behind: 0, fork: String::new(), ok: false }),
+        }
+    }
+    Ok(out)
+}
+
 #[tauri::command]
 fn github_prs(state: State<AppState>) -> Result<String, String> {
     let root = root_of(&state)?;
@@ -452,6 +499,7 @@ pub fn run() {
             git_log,
             git_diff,
             git_graph,
+            git_branch_stats,
             github_prs,
             term_open,
             term_write,

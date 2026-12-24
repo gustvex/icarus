@@ -7,18 +7,25 @@ import { FileTree } from "./FileTree";
 import { SidePanel } from "./SidePanel";
 import { BranchGraph } from "./BranchGraph";
 import { TerminalLauncher, TerminalSurface, modelName, type Place, type TermInfo } from "./Terminals";
+import { TerminalChooser } from "./TerminalChooser";
 import { forgetTerm } from "./terminalBus";
 import { languageFor } from "./languages";
+import { Icon } from "./Icons";
 import "./App.css";
 
 type OpenFile = { path: string; name: string; content: string; saved: string };
 type View = "editor" | "terminals" | "graph";
+/** "tela": janela com botões. "terminal": as perguntas aparecem numa janela de terminal. */
+type AskMode = "tela" | "terminal";
 
 const VIEWS: { id: View; label: string }[] = [
   { id: "editor", label: "Editor" },
   { id: "terminals", label: "Terminais" },
   { id: "graph", label: "Grafo" },
 ];
+
+const ASK_MODE_KEY = "minicode.askMode";
+const readAskMode = (): AskMode => (localStorage.getItem(ASK_MODE_KEY) === "terminal" ? "terminal" : "tela");
 
 export default function App() {
   const [root, setRoot] = useState<string | null>(null);
@@ -31,6 +38,9 @@ export default function App() {
   const [terms, setTerms] = useState<TermInfo[]>([]);
   const [activeTerm, setActiveTerm] = useState<Record<Place, string | null>>({ tab: null, bottom: null });
   const [launcherOpen, setLauncherOpen] = useState(false);
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const [askMode, setAskMode] = useState<AskMode>(readAskMode);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [dockHeight, setDockHeight] = useState(260);
   const mainRef = useRef<HTMLElement>(null);
 
@@ -137,6 +147,32 @@ export default function App() {
       setStatus(String(e));
     }
   };
+
+  // Abre o fluxo de perguntas conforme o ajuste: janela (modal) ou terminal (chooser).
+  // Modelo e lugar são sempre perguntados, nos dois modos.
+  const requestTerminal = useCallback(() => {
+    if (!root) return;
+    if (readAskMode() === "terminal") setChooserOpen(true);
+    else setLauncherOpen(true);
+  }, [root]);
+
+  const chooseMode = (mode: AskMode) => {
+    localStorage.setItem(ASK_MODE_KEY, mode);
+    setAskMode(mode);
+    setSettingsOpen(false);
+  };
+
+  // Atalho: Ctrl+` (o mesmo de VS Code) abre o fluxo de novo terminal.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && !e.metaKey && !e.altKey && e.code === "Backquote") {
+        e.preventDefault();
+        requestTerminal();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [requestTerminal]);
 
   const closeTerminal = async (id: string) => {
     const closed = terms.find((t) => t.id === id);
@@ -263,15 +299,51 @@ export default function App() {
                   className={view === v.id ? "active" : ""}
                   onClick={() => setView(v.id)}
                 >
+                  <Icon name={v.id === "editor" ? "editor" : v.id === "terminals" ? "terminal" : "graph"} />
                   {v.id === "terminals" && tabTerms.length > 0
                     ? `${v.label} · ${tabTerms.length}`
                     : v.label}
                 </button>
               ))}
             </div>
-            <button onClick={() => setLauncherOpen(true)} disabled={!root}>
-              + Terminal
-            </button>
+            <div className="bar-right">
+              <button onClick={requestTerminal} disabled={!root} title="Novo terminal (Ctrl+`)">
+                <Icon name="plus" /> Terminal
+              </button>
+              <div className="settings-wrap">
+                <button
+                  className="icon-btn"
+                  onClick={() => setSettingsOpen((v) => !v)}
+                  aria-label="Ajustes"
+                  aria-expanded={settingsOpen}
+                  title="Ajustes"
+                >
+                  <Icon name="gear" />
+                </button>
+                {settingsOpen && (
+                  <div className="popover glass" role="dialog" aria-label="Ajustes">
+                    <div className="popover-title">Perguntas ao abrir terminal</div>
+                    {(
+                      [
+                        ["tela", "Na tela", "Janela com botões para escolher"],
+                        ["terminal", "No terminal", "Perguntas digitadas numa janela de terminal"],
+                      ] as [AskMode, string, string][]
+                    ).map(([mode, label, sub]) => (
+                      <button
+                        key={mode}
+                        role="radio"
+                        aria-checked={askMode === mode}
+                        className={`popover-choice ${askMode === mode ? "picked" : ""}`}
+                        onClick={() => chooseMode(mode)}
+                      >
+                        <span className="choice-title">{label}</span>
+                        <span className="choice-sub">{sub}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
 
           <div className="view-body">
@@ -326,7 +398,7 @@ export default function App() {
                 sessions={terms}
                 activeId={activeTerm.tab}
                 onSelect={selectTerminal("tab")}
-                onAdd={() => setLauncherOpen(true)}
+                onAdd={requestTerminal}
                 onClose={closeTerminal}
               />
             </div>
@@ -356,7 +428,7 @@ export default function App() {
                   sessions={terms}
                   activeId={activeTerm.bottom}
                   onSelect={selectTerminal("bottom")}
-                  onAdd={() => setLauncherOpen(true)}
+                  onAdd={requestTerminal}
                   onClose={closeTerminal}
                 />
               </div>
@@ -371,6 +443,15 @@ export default function App() {
 
       {launcherOpen && (
         <TerminalLauncher onCancel={() => setLauncherOpen(false)} onConfirm={openTerminal} />
+      )}
+      {chooserOpen && (
+        <TerminalChooser
+          onCancel={() => setChooserOpen(false)}
+          onDone={(model, place) => {
+            setChooserOpen(false);
+            openTerminal(model, place);
+          }}
+        />
       )}
     </div>
   );
