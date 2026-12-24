@@ -5,26 +5,27 @@ import { BranchGraph } from "./BranchGraph";
 
 type ActiveFile = { path: string; name: string; content: string };
 
+export type PanelTab = "git" | "claude";
+
 type Props = {
   root: string | null;
   version: number;
   activeFile: ActiveFile | null;
   onStatus: (msg: string) => void;
+  tab: PanelTab;
+  onTab: (tab: PanelTab) => void;
 };
 
-type Tab = "git" | "claude";
-
 /** Coluna da direita: Git e Claude. Pull requests fica na coluna da esquerda. */
-export function SidePanel({ root, activeFile, onStatus }: Props) {
-  const [tab, setTab] = useState<Tab>("git");
+export function SidePanel({ root, activeFile, onStatus, tab, onTab }: Props) {
   return (
     <aside className="panel">
       <nav className="panel-tabs">
-        {(["git", "claude"] as Tab[]).map((t) => (
+        {(["git", "claude"] as PanelTab[]).map((t) => (
           <button
             key={t}
             className={tab === t ? "active" : ""}
-            onClick={() => setTab(t)}
+            onClick={() => onTab(t)}
           >
             {t === "git" ? "Git" : "Claude"}
           </button>

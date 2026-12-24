@@ -4,13 +4,14 @@ import { listen } from "@tauri-apps/api/event";
 import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import CodeMirror from "@uiw/react-codemirror";
 import { FileTree } from "./FileTree";
-import { PrView, SidePanel } from "./SidePanel";
+import { PrView, SidePanel, type PanelTab } from "./SidePanel";
 import { BranchGraph } from "./BranchGraph";
 import { TerminalLauncher, TerminalSurface, modelName, type Place, type TermInfo } from "./Terminals";
 import { TerminalChooser } from "./TerminalChooser";
 import { forgetTerm } from "./terminalBus";
 import { languageFor } from "./languages";
 import { Icon } from "./Icons";
+import { COMMAND_GROUPS, SHORTCUTS, isShortcut, tooltip, type CommandId } from "./commands";
 import "./App.css";
 
 type OpenFile = { path: string; name: string; content: string; saved: string };
@@ -54,6 +55,8 @@ export default function App() {
   const [chooserOpen, setChooserOpen] = useState(false);
   const [askMode, setAskMode] = useState<AskMode>(readAskMode);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [palette, setPalette] = useState(false);
+  const [panelTab, setPanelTab] = useState<PanelTab>("git");
   const [dockHeight, setDockHeight] = useState(260);
   const mainRef = useRef<HTMLElement>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -199,7 +202,7 @@ export default function App() {
   // Atalho: Ctrl+` (o mesmo de VS Code) abre o fluxo de novo terminal.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey && !e.metaKey && !e.altKey && e.code === "Backquote") {
+      if (isShortcut(e, "newTerminal")) {
         e.preventDefault();
         requestTerminal();
       }
@@ -278,10 +281,63 @@ export default function App() {
     window.addEventListener("pointerup", up);
   };
 
+  // Executa um comando da lista (também usado pelo painel de comandos).
+  const runCommand = (id: CommandId) => {
+    setPalette(false);
+    switch (id) {
+      case "openFolder":
+        openFolder();
+        break;
+      case "save":
+        if (activeRef.current) saveFile(activeRef.current);
+        break;
+      case "newTerminal":
+        requestTerminal();
+        break;
+      case "viewTerminals":
+        setView("terminals");
+        break;
+      case "viewEditor":
+        setView("editor");
+        break;
+      case "viewGraph":
+        setView("graph");
+        break;
+      case "panelGit":
+        setPanelTab("git");
+        break;
+      case "panelClaude":
+        setPanelTab("claude");
+        break;
+      case "focusPrs":
+        document.querySelector(".prs-pane")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        break;
+      case "settings":
+        setSettingsOpen(true);
+        break;
+      case "palette":
+        break;
+    }
+  };
+
+  // Atalho da lista de comandos (Cmd+Shift+P) abre e fecha; Esc fecha.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isShortcut(e, "palette")) {
+        e.preventDefault();
+        setPalette((v) => !v);
+      } else if (e.key === "Escape") {
+        setPalette(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   // Cmd+S salva o arquivo aberto.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+      if (isShortcut(e, "save")) {
         e.preventDefault();
         if (activeRef.current) saveFile(activeRef.current);
       }
@@ -326,7 +382,7 @@ export default function App() {
     <div className="app">
       <header className="topbar glass">
         <strong className="brand">Icarus</strong>
-        <button onClick={openFolder}>Abrir pasta</button>
+        <button onClick={openFolder} title={tooltip("Abrir pasta")}>Abrir pasta</button>
         <span className="root-path" title={root ?? ""}>
           {root ?? "Nenhuma pasta aberta"}
         </span>
@@ -383,6 +439,7 @@ export default function App() {
                   aria-selected={view === v.id}
                   className={view === v.id ? "active" : ""}
                   onClick={() => setView(v.id)}
+                  title={tooltip(v.label)}
                 >
                   <Icon name={v.id === "editor" ? "editor" : v.id === "terminals" ? "terminal" : "graph"} />
                   {v.id === "terminals" && tabTerms.length > 0
@@ -392,7 +449,10 @@ export default function App() {
               ))}
             </div>
             <div className="bar-right">
-              <button onClick={requestTerminal} disabled={!root} title="Novo terminal (Ctrl+`)">
+              <button onClick={() => setPalette(true)} title={tooltip("Lista de comandos", SHORTCUTS.palette)}>
+                Comandos
+              </button>
+              <button onClick={requestTerminal} disabled={!root} title={tooltip("Novo terminal", SHORTCUTS.newTerminal)}>
                 <Icon name="plus" /> Terminal
               </button>
               <div className="settings-wrap" ref={settingsRef}>
@@ -401,7 +461,7 @@ export default function App() {
                   onClick={() => setSettingsOpen((v) => !v)}
                   aria-label="Ajustes"
                   aria-expanded={settingsOpen}
-                  title="Ajustes"
+                  title={tooltip("Ajustes")}
                 >
                   <Icon name="gear" />
                 </button>
@@ -529,8 +589,34 @@ export default function App() {
           onPointerDown={startColDrag("right")}
         />
 
-        <SidePanel root={root} version={treeVersion} activeFile={active} onStatus={setStatus} />
+        <SidePanel
+          root={root}
+          version={treeVersion}
+          activeFile={active}
+          onStatus={setStatus}
+          tab={panelTab}
+          onTab={setPanelTab}
+        />
       </div>
+
+      {palette && (
+        <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && setPalette(false)}>
+          <div className="modal palette" role="dialog" aria-label="Lista de comandos">
+            <h2>Lista de comandos</h2>
+            {COMMAND_GROUPS.map((g) => (
+              <div key={g.group} className="palette-group">
+                <div className="section-title">{g.group}</div>
+                {g.items.map((c) => (
+                  <button key={c.id} className="palette-item" onClick={() => runCommand(c.id)}>
+                    <span>{c.label}</span>
+                    {c.shortcut && <kbd>{c.shortcut}</kbd>}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <footer className="statusbar glass">{status}</footer>
 
