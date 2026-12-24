@@ -244,6 +244,11 @@ fn safe_token(s: &str, max: usize) -> bool {
     !s.is_empty() && s.len() <= max && s.chars().all(|c| c.is_ascii_alphanumeric() || "-._".contains(c))
 }
 
+/// Um id já usado (mesmo que a sessão tenha encerrado) não pode abrir outro terminal.
+fn id_taken<V>(terms: &HashMap<String, V>, id: &str) -> bool {
+    terms.contains_key(id)
+}
+
 /// Usa o binário instalado pelo instalador oficial; apps do Finder não veem ~/.local/bin no PATH.
 fn claude_bin() -> PathBuf {
     if let Ok(home) = std::env::var("HOME") {
@@ -304,6 +309,14 @@ fn term_open(
     if !safe_token(&model, 64) {
         return Err("Modelo inválido".into());
     }
+    // Sessões encerradas continuam no mapa até term_close, então o id segue reservado.
+    let taken = {
+        let terms = state.terms.lock().map_err(|e| e.to_string())?;
+        id_taken(&*terms, &id)
+    };
+    if taken {
+        return Err("Já existe um terminal com este identificador".into());
+    }
 
     let pair = native_pty_system()
         .openpty(PtySize { rows: 24, cols: 80, pixel_width: 0, pixel_height: 0 })
@@ -333,10 +346,17 @@ fn term_open(
     let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
     let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
 
-    state.terms.lock().map_err(|e| e.to_string())?.insert(
-        id.clone(),
-        TermSession { master: pair.master, writer, child },
-    );
+    {
+        let mut terms = state.terms.lock().map_err(|e| e.to_string())?;
+        // Confere de novo sob o mesmo lock: duas chamadas com o mesmo id não podem coexistir.
+        if id_taken(&*terms, &id) {
+            let mut child = child;
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("Já existe um terminal com este identificador".into());
+        }
+        terms.insert(id.clone(), TermSession { master: pair.master, writer, child });
+    }
 
     // Lê a saída do PTY e envia para a interface até o processo encerrar.
     let handle = app.clone();
@@ -409,4 +429,127 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{id_taken, inside_root, safe_token};
+    use std::collections::HashMap;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn id_taken_recusa_id_ja_usado_mesmo_com_sessao_encerrada() {
+        // O mapa guarda a sessão até term_close; aqui o valor é um marcador simples.
+        let mut terms: HashMap<String, bool> = HashMap::new();
+        terms.insert("t1".to_string(), true);
+        assert!(id_taken(&terms, "t1"));
+        assert!(!id_taken(&terms, "t2"));
+    }
+
+    /// Cria uma pasta temporária única para cada teste (sem dependências extras).
+    fn temp_tree(name: &str) -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let base = std::env::temp_dir().join(format!("minicode-test-{name}-{}-{nanos}", std::process::id()));
+        fs::create_dir_all(base.join("workspace/src")).unwrap();
+        fs::write(base.join("workspace/src/main.rs"), "fn main() {}").unwrap();
+        fs::write(base.join("secret.txt"), "fora").unwrap();
+        base.canonicalize().unwrap()
+    }
+
+    fn root_of(base: &Path) -> PathBuf {
+        base.join("workspace").canonicalize().unwrap()
+    }
+
+    #[test]
+    fn inside_root_aceita_arquivo_existente_dentro_da_pasta() {
+        let base = temp_tree("in-ok");
+        let root = root_of(&base);
+        let file = root.join("src/main.rs");
+        assert_eq!(inside_root(&root, file.to_str().unwrap()).unwrap(), file);
+    }
+
+    #[test]
+    fn inside_root_aceita_arquivo_novo_dentro_da_pasta() {
+        let base = temp_tree("in-new");
+        let root = root_of(&base);
+        let novo = root.join("src/novo.rs");
+        assert_eq!(inside_root(&root, novo.to_str().unwrap()).unwrap(), novo);
+    }
+
+    #[test]
+    fn inside_root_recusa_caminho_absoluto_fora_da_pasta() {
+        let base = temp_tree("abs");
+        let root = root_of(&base);
+        let fora = base.join("secret.txt");
+        assert!(inside_root(&root, fora.to_str().unwrap()).is_err());
+    }
+
+    #[test]
+    fn inside_root_recusa_subida_com_dois_pontos() {
+        let base = temp_tree("dotdot");
+        let root = root_of(&base);
+        let escape = root.join("src/../../secret.txt");
+        assert!(inside_root(&root, escape.to_str().unwrap()).is_err());
+    }
+
+    #[test]
+    fn inside_root_recusa_novo_arquivo_com_pasta_pai_fora() {
+        let base = temp_tree("dotdot-novo");
+        let root = root_of(&base);
+        let escape = root.join("../novo-fora.txt");
+        assert!(inside_root(&root, escape.to_str().unwrap()).is_err());
+    }
+
+    #[test]
+    fn inside_root_nao_confunde_pasta_com_mesmo_prefixo() {
+        // "workspace-extra" começa com o texto de "workspace", mas não está dentro dela.
+        let base = temp_tree("prefixo");
+        let root = root_of(&base);
+        let irma = base.join("workspace-extra");
+        fs::create_dir_all(&irma).unwrap();
+        fs::write(irma.join("a.txt"), "x").unwrap();
+        assert!(inside_root(&root, irma.join("a.txt").to_str().unwrap()).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn inside_root_recusa_link_simbolico_para_fora() {
+        let base = temp_tree("symlink");
+        let root = root_of(&base);
+        let link = root.join("atalho");
+        std::os::unix::fs::symlink(base.join("secret.txt"), &link).unwrap();
+        assert!(inside_root(&root, link.to_str().unwrap()).is_err());
+    }
+
+    #[test]
+    fn inside_root_recusa_caminho_vazio() {
+        let base = temp_tree("vazio");
+        let root = root_of(&base);
+        assert!(inside_root(&root, "").is_err());
+    }
+
+    #[test]
+    fn safe_token_aceita_ids_e_modelos_validos() {
+        assert!(safe_token("claude-sonnet-5-6", 64));
+        assert!(safe_token("t1a2b3c4", 64));
+        assert!(safe_token("a.b_c-1", 64));
+    }
+
+    #[test]
+    fn safe_token_recusa_vazio_e_longo_demais() {
+        assert!(!safe_token("", 64));
+        assert!(safe_token(&"a".repeat(64), 64));
+        assert!(!safe_token(&"a".repeat(65), 64));
+    }
+
+    #[test]
+    fn safe_token_recusa_separadores_espacos_e_comandos() {
+        for ruim in ["../x", "a/b", "a\\b", "a b", "a;rm -rf", "$(id)", "a|b", "a\nb", "é", "a\0b"] {
+            assert!(!safe_token(ruim, 64), "deveria recusar {ruim:?}");
+        }
+    }
 }
