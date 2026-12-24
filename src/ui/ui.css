@@ -1,0 +1,498 @@
+/* Componentes base do Icarus. Cores e raios só por variáveis (neo.css / tema); tamanhos pela escala. */
+@import "./escala.css";
+
+/* ----- Utilidades ----- */
+.ui-corte {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ui-titulo {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--ui-texto-titulo);
+  font-weight: 600;
+  color: var(--neo-texto);
+}
+
+/* ----- Dica ----- */
+.ui-dica-ancora {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+.ui-dica-ancora.ui-bloco {
+  display: flex;
+  width: 100%;
+}
+/* Sem isto o mouse sobre um controle desativado não chega à âncora. */
+.ui-dica-ancora > :disabled {
+  pointer-events: none;
+}
+.ui-dica-ancora:focus-visible {
+  outline: var(--neo-foco-largura) solid var(--accent);
+  outline-offset: var(--neo-foco-largura);
+  border-radius: var(--neo-r-item-menu);
+}
+.ui-dica {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10000;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 16px));
+  padding: 6px 10px;
+  border-radius: var(--neo-r-balao);
+  background: var(--neo-cartao);
+  box-shadow: var(--neo-elevado);
+  color: var(--neo-texto);
+  font-size: var(--ui-texto-p);
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+/* ----- Menu segmentado (menu principal) ----- */
+.ui-seg-caixa {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+}
+.ui-seg {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0 6px;
+  border-radius: var(--neo-r-pilula);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-elevado-pequeno);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ui-seg.ui-seg-g {
+  height: var(--ui-alt-g);
+}
+.ui-seg.ui-seg-m {
+  height: var(--ui-alt-m);
+  padding: 0 4px;
+}
+.ui-seg.ui-seg-esticado {
+  width: 100%;
+}
+.ui-seg-compacto,
+.ui-seg-texto,
+.ui-seg-icones {
+  gap: 2px;
+  padding: 0 4px;
+}
+.ui-seg-vaga {
+  flex: 0 0 auto;
+}
+.ui-seg-esticado .ui-seg-vaga {
+  flex: 1 0 auto;
+}
+.ui-seg .ui-seg-item {
+  display: inline-flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px; /* referência aprovada: item de 32 px numa pílula de 40 px */
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--neo-r-pilula);
+  background: transparent;
+  color: var(--neo-texto-2);
+  font-size: var(--ui-texto);
+  white-space: nowrap;
+}
+.ui-seg.ui-seg-m .ui-seg-item {
+  height: var(--ui-alt-p);
+}
+.ui-seg.ui-seg-compacto .ui-seg-item {
+  padding: 0 8px;
+  font-size: var(--ui-texto-p);
+}
+.ui-seg.ui-seg-texto .ui-seg-item {
+  padding: 0 6px;
+  font-size: var(--ui-texto-p);
+}
+.ui-seg.ui-seg-icones .ui-seg-item {
+  min-width: var(--ui-alt-p);
+  padding: 0 6px;
+}
+.ui-seg button.ui-seg-item:hover:not(.ui-ativo) {
+  color: var(--neo-texto);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+.ui-seg button.ui-seg-item.ui-ativo {
+  color: var(--accent);
+  box-shadow: var(--neo-afundado);
+}
+.ui-seg button.ui-seg-item:focus-visible {
+  outline: var(--neo-foco-largura) solid var(--accent);
+  outline-offset: -2px; /* por dentro: a pílula rola e cortaria um contorno externo */
+}
+.ui-seg-icone {
+  display: inline-flex;
+}
+.ui-seg.ui-seg-regua {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: none;
+  overflow: visible;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* As réguas não podem alargar o pai. */
+.ui-seg-reguas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* ----- Botões ----- */
+.ui-botao {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--neo-r-campo);
+  background: var(--bg-neo);
+  color: var(--neo-texto);
+  box-shadow: var(--neo-elevado-pequeno);
+  font-size: var(--ui-texto);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ui-botao.ui-p {
+  height: var(--ui-alt-p);
+  padding: 0 10px;
+  font-size: var(--ui-texto-p);
+}
+.ui-botao.ui-m {
+  height: var(--ui-alt-m);
+  padding: 0 14px;
+}
+.ui-botao.ui-g {
+  height: var(--ui-alt-g);
+  padding: 0 18px;
+}
+.ui-botao.ui-bloco {
+  width: 100%;
+}
+.ui-botao.ui-botao-icone-so {
+  width: var(--ui-alt-m);
+  padding: 0;
+}
+.ui-botao.ui-botao-icone-so.ui-p {
+  width: var(--ui-alt-p);
+}
+.ui-botao.ui-botao-icone-so.ui-g {
+  width: var(--ui-alt-g);
+}
+.ui-botao-icone {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+.ui-botao.ui-botao-primario {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.ui-botao.ui-botao-fantasma {
+  background: transparent;
+  box-shadow: none;
+  color: var(--neo-texto-2);
+}
+.ui-botao.ui-botao-perigo {
+  color: var(--error);
+}
+.ui-botao:hover:not(:disabled):not([aria-disabled="true"]) {
+  box-shadow: var(--neo-hover);
+}
+.ui-botao.ui-botao-fantasma:hover:not(:disabled):not([aria-disabled="true"]) {
+  color: var(--neo-texto);
+  box-shadow: var(--neo-elevado-pequeno);
+}
+.ui-botao:active:not(:disabled):not([aria-disabled="true"]),
+.ui-botao.ui-ativo:not(:disabled) {
+  box-shadow: var(--neo-afundado);
+}
+.ui-botao.ui-ativo {
+  color: var(--accent);
+}
+.ui-botao:disabled,
+.ui-botao[aria-disabled="true"] {
+  opacity: 1;
+  background: var(--bg-neo);
+  color: var(--neo-desativado);
+  cursor: default;
+}
+.ui-botao:focus-visible {
+  outline: var(--neo-foco-largura) solid var(--accent);
+  outline-offset: var(--neo-foco-largura);
+}
+
+/* ----- Chip ----- */
+.ui-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--ui-alt-p);
+  padding: 0 12px;
+  border-radius: var(--neo-r-chip);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-afundado);
+  color: var(--neo-texto);
+  font-size: var(--ui-texto-p);
+}
+.ui-chip-destaque {
+  color: var(--accent);
+}
+.ui-chip-sucesso {
+  color: var(--success);
+}
+.ui-chip-erro {
+  color: var(--error);
+}
+
+/* ----- Cartão ----- */
+.ui-cartao {
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: var(--neo-r-card);
+  background: var(--bg-neo);
+  color: var(--neo-texto);
+}
+.ui-cartao-elevado {
+  box-shadow: var(--neo-elevado-pequeno);
+}
+.ui-cartao-afundado {
+  box-shadow: var(--neo-afundado);
+}
+.ui-cartao-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+/* ----- Campo ----- */
+.ui-campo-caixa {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.ui-rotulo {
+  font-size: var(--ui-texto-p);
+  color: var(--neo-texto-2);
+}
+.ui-campo-caixa .ui-campo {
+  width: 100%;
+  height: var(--ui-alt-m);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--neo-r-campo);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-afundado);
+  color: var(--neo-texto);
+  font-size: var(--ui-texto);
+}
+.ui-campo-caixa .ui-campo-area {
+  height: auto;
+  min-height: var(--ui-alt-m);
+  padding: 8px 12px;
+  resize: vertical;
+}
+.ui-campo-caixa .ui-campo-busca {
+  border-radius: var(--neo-r-busca);
+}
+.ui-campo-caixa .ui-campo::placeholder {
+  color: var(--neo-desativado);
+}
+.ui-campo-caixa .ui-campo:focus-visible {
+  outline: var(--neo-foco-largura) solid var(--accent);
+  outline-offset: var(--neo-foco-largura);
+}
+.ui-campo-caixa .ui-campo:disabled {
+  color: var(--neo-desativado);
+}
+.ui-nota {
+  margin: 0;
+  font-size: var(--ui-texto-p);
+  color: var(--neo-texto-2);
+}
+.ui-nota-erro {
+  color: var(--error);
+}
+
+/* ----- Lista ----- */
+.ui-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--ui-alt-m);
+  padding: 0 8px;
+  border-radius: var(--neo-r-item-menu);
+}
+.ui-item.ui-clicavel:hover {
+  box-shadow: var(--neo-elevado-pequeno);
+}
+.ui-item.ui-ativo {
+  box-shadow: var(--neo-afundado);
+}
+.ui-item .ui-item-ancora {
+  display: flex;
+  flex: 1 1 0;
+}
+.ui-item .ui-item-principal {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: var(--ui-alt-m);
+  padding: 2px 0;
+  border: 0;
+  border-radius: var(--neo-r-item-menu);
+  background: transparent;
+  color: var(--neo-texto);
+  text-align: left;
+}
+.ui-item button.ui-item-principal:focus-visible {
+  outline: var(--neo-foco-largura) solid var(--accent);
+  outline-offset: 0;
+}
+.ui-item-inicio,
+.ui-item-fim {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+.ui-item-fim {
+  font-size: var(--ui-texto-p);
+  color: var(--neo-texto-2);
+  white-space: nowrap;
+}
+.ui-item-textos {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+.ui-item-titulo {
+  font-size: var(--ui-texto);
+}
+.ui-item-sub {
+  font-size: var(--ui-texto-p);
+  color: var(--neo-texto-2);
+}
+.ui-item.ui-ativo .ui-item-titulo {
+  color: var(--accent);
+}
+
+/* ----- Modal ----- */
+.ui-veu {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--neo-veu);
+}
+.ui-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 480px;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 16px 20px 20px;
+  border-radius: var(--neo-r-modal);
+  background: var(--neo-cartao);
+  box-shadow: var(--neo-elevado);
+  color: var(--neo-texto);
+  font-size: var(--ui-texto);
+}
+.ui-modal-p {
+  width: 360px;
+}
+.ui-modal-g {
+  width: 720px;
+}
+.ui-modal:focus {
+  outline: none;
+}
+.ui-modal-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ui-modal-corpo {
+  min-height: 0;
+  overflow: auto;
+  padding: 4px; /* folga para sombras e contorno de foco */
+}
+.ui-modal-rodape {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* ----- Popover ----- */
+.ui-popover {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1100;
+  max-width: calc(100vw - 16px);
+  overflow: auto;
+  padding: 10px;
+  border-radius: var(--neo-r-menu);
+  background: var(--neo-cartao);
+  box-shadow: var(--neo-elevado);
+  color: var(--neo-texto);
+  font-size: var(--ui-texto);
+}
+.ui-popover:focus {
+  outline: none;
+}
