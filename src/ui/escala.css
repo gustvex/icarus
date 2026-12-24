@@ -1,4 +1,4 @@
-/* Escala única do Icarus: tamanhos de texto e alturas. Raios e cores vêm dos tokens de neo.css. */
+/* Escala única do Icarus: tamanhos de texto e alturas. Os espaços (--esp-*), raios e cores vêm dos tokens de neo.css. */
 :root {
   --ui-texto-p: 12px; /* secundário e mínimo */
   --ui-texto: 13px; /* padrão */
