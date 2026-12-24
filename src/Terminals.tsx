@@ -192,15 +192,10 @@ const CORES_FILHOS = ["var(--info)", "var(--success)", "var(--warning)", "var(--
 
 const nomeDe = (s: TermInfo) => (s.papel === "orquestrador" ? "orquestrador" : sessionName(s.model));
 
-/** Estado vazio (tela 09 com os botões da 11b): terminal de traço, mascote e as duas ações. */
+/** Estado vazio (tela 09 com os botões da 11b): só o mascote, o texto e as duas ações. */
 function TerminalVazio({ onOrquestrador, onSimples }: { onOrquestrador: () => void; onSimples: () => void }) {
   return (
     <div className="term-vazio">
-      <svg className="term-vazio-icone" width={112} height={112} viewBox="0 0 112 112" fill="none" aria-hidden="true">
-        <rect x={6} y={6} width={100} height={100} rx={14} stroke="currentColor" strokeWidth={2.5} />
-        <path d="M34 42 L50 56 L34 70" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M58 72 H80" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" />
-      </svg>
       <Mascote forma="quadrado-grafite" tamanho={96} />
       <h2>Nenhum terminal aberto</h2>
       <p className="muted small">

@@ -1,6 +1,6 @@
 /* Terminais (sprint 4, dev 2): estado vazio, orquestrador e seletores. Fica fora do App.css para não colidir com os modais. */
 
-/* Estado vazio (tela 09 com as ações da 11b): ícone de terminal de traço (112 px), mascote (96 px), texto e duas ações. */
+/* Estado vazio (tela 09 com as ações da 11b): mascote (96 px) centralizado, texto e duas ações. */
 .term-vazio {
   position: absolute;
   inset: 0;
@@ -12,10 +12,6 @@
   padding: 24px;
   text-align: center;
   color: var(--text-muted);
-}
-.term-vazio-icone {
-  color: var(--text-muted);
-  opacity: 0.85;
 }
 .term-vazio h2 {
   margin: 4px 0 0;
