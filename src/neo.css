@@ -51,7 +51,7 @@
   /* Cores da rodada 6 (icarus-design/design-v3/mudancas.md, linhas 118 a 132). Sem âmbar nem areia. */
   --accent: #e8e9ee;
   --on-accent: #17181e;
-  --warning: #e8e9ee;
+  --warning: #c9ccd4;
 
   /* Cores das branches no painel Git (grafo, bolinhas e legenda). Só tons frios e neutros; fix/ em azul-petróleo. */
   --branch-porta: #8ec5c9;
