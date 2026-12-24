@@ -43,6 +43,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [dockHeight, setDockHeight] = useState(260);
   const mainRef = useRef<HTMLElement>(null);
+  const settingsRef = useRef<HTMLDivElement>(null);
 
   // Refs para usar o valor mais recente dentro de atalhos e eventos.
   const filesRef = useRef(files);
@@ -161,6 +162,23 @@ export default function App() {
     setAskMode(mode);
     setSettingsOpen(false);
   };
+
+  // Popover de ajustes: fecha com Esc e com clique fora do botão/popover.
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSettingsOpen(false);
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (!settingsRef.current?.contains(e.target as Node)) setSettingsOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointer);
+    };
+  }, [settingsOpen]);
 
   // Atalho: Ctrl+` (o mesmo de VS Code) abre o fluxo de novo terminal.
   useEffect(() => {
@@ -310,7 +328,7 @@ export default function App() {
               <button onClick={requestTerminal} disabled={!root} title="Novo terminal (Ctrl+`)">
                 <Icon name="plus" /> Terminal
               </button>
-              <div className="settings-wrap">
+              <div className="settings-wrap" ref={settingsRef}>
                 <button
                   className="icon-btn"
                   onClick={() => setSettingsOpen((v) => !v)}
