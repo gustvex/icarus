@@ -383,7 +383,18 @@ function CommitDetails({ commit }: { commit: Commit }) {
   );
 }
 
-export function BranchGraph({ root, version }: { root: string; version: number }) {
+export function BranchGraph({
+  root,
+  version,
+  full,
+  onToggleFull,
+}: {
+  root: string;
+  version: number;
+  /** Tela cheia: a aba esconde as duas barras (controlado pelo App). */
+  full: boolean;
+  onToggleFull: () => void;
+}) {
   const themeColors = useThemeState().colors;
   const laneColor = (lane: number) => (lane === 0 ? MAIN_COLOR : themeColors[`lane${lane % 6}` as TokenKey]);
   const [commits, setCommits] = useState<Commit[]>([]);
@@ -487,7 +498,11 @@ export function BranchGraph({ root, version }: { root: string; version: number }
       if (!popRef.current?.contains(e.target as Node)) setSelection(null);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelection(null);
+      if (e.key === "Escape") {
+        setSelection(null);
+        // Esc fecha só o detalhe; a tela cheia (outro Esc) não sai junto.
+        e.stopPropagation();
+      }
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -536,9 +551,13 @@ export function BranchGraph({ root, version }: { root: string; version: number }
 
   const capacity = Math.max(1, Math.floor((stageH - PR_OVERHEAD) / PR_ROW));
 
-  // Com a largura toda (aba Grafo), as pílulas ficam longe da coluna da direita: nesse caso não
-  // reservamos faixa. Só reservamos quando as pílulas chegariam até ela (área estreita).
-  const armsRight = graph.arms.length > 0 ? laneX(graph.arms.length) + PILL_OFFSET + PILL_MAX_W : 0;
+  // Escala do desenho: o grafo cabe na largura do centro, sem rolagem horizontal. Com espaço de
+  // sobra fica em 1; com pouco espaço, reduz texto, faixas e pílulas juntos, sem cortar nada.
+  const armsRightNatural = graph.arms.length > 0 ? laneX(graph.arms.length) + PILL_OFFSET + PILL_MAX_W : 0;
+  const naturalW = Math.max(laneX(0) + 40, armsRightNatural);
+  const fitScale = stageW > 0 ? Math.min(1, stageW / naturalW) : 1;
+  // Reserva de faixa para os blocos do canto: medida em px reais na tela, não no desenho original.
+  const armsRight = armsRightNatural * fitScale;
   const sideCrowded = armsRight > stageW - RIGHT_COL_W;
   const topBandH = sideCrowded ? prBandH : 0;
 
@@ -556,6 +575,7 @@ export function BranchGraph({ root, version }: { root: string; version: number }
       <span className="muted small">
         {sub === "grafo" ? `Branches e commits · ${commits.length} de todas as branches` : "Worktrees"}
       </span>
+      <div className="graph-head-centro">
       <div className="seg" role="tablist" aria-label="Grafo ou worktrees">
         <button role="tab" aria-selected={sub === "grafo"} className={sub === "grafo" ? "active" : ""} onClick={() => setSub("grafo")}>
           Grafo
@@ -567,6 +587,19 @@ export function BranchGraph({ root, version }: { root: string; version: number }
           onClick={() => setSub("worktrees")}
         >
           Worktrees
+        </button>
+      </div>
+        <button
+          type="button"
+          className="graph-full-btn"
+          onClick={onToggleFull}
+          aria-pressed={full}
+          aria-label="Tela cheia"
+          title="Tela cheia"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+          </svg>
         </button>
       </div>
       {sub === "grafo" ? (
@@ -598,7 +631,14 @@ export function BranchGraph({ root, version }: { root: string; version: number }
       <div className="graph-stage" ref={attachStage}>
         <div className="graph-scroll" style={{ top: topBandH, bottom: detailBandH }}>
           {graph.shown.length > 0 && (
-            <div className="bg-canvas" style={{ height: graph.shown.length * ROW }}>
+            <div
+              className="bg-canvas"
+              style={
+                fitScale < 1
+                  ? { height: graph.shown.length * ROW, width: stageW / fitScale, transform: `scale(${fitScale})`, transformOrigin: "0 0" }
+                  : { height: graph.shown.length * ROW }
+              }
+            >
               <GraphLines graph={graph} colors={themeColors} selected={pickedPr?.number ?? null} />
               {graph.shown.map((c, i) => {
                 const lane = graph.laneOf.get(c.hash) ?? 0;

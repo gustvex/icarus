@@ -154,8 +154,43 @@
 .sidebar-foot .icon-btn:focus-visible,
 .view-switch .seg button:focus-visible,
 .graph-head .seg button:focus-visible,
+.graph-full-btn:focus-visible,
 .tabs .tab:focus-visible,
 .popover-choice:focus-visible {
   outline: var(--neo-foco-largura) solid var(--accent);
   outline-offset: var(--neo-foco-folga);
+}
+
+/* ----- Grafo: seg e botão de tela cheia no centro da linha de cima ----- */
+
+.graph-head-centro {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Ícone neomórfico: quadrado 36 px, elevado; pressionado (afundado) quando a tela cheia está ligada. */
+.graph-full-btn {
+  width: var(--neo-h-busca);
+  height: var(--neo-h-busca);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--neo-r-quadrado);
+  background: var(--bg-neo);
+  box-shadow: var(--neo-elevado-pequeno);
+  color: var(--neo-texto-2);
+  cursor: pointer;
+}
+
+.graph-full-btn:hover:not(:disabled) {
+  box-shadow: var(--neo-hover);
+  color: var(--accent);
+}
+
+.graph-full-btn[aria-pressed="true"] {
+  box-shadow: var(--neo-afundado);
+  color: var(--accent);
 }

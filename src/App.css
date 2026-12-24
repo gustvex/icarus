@@ -257,10 +257,11 @@ code {
   min-height: 0;
 }
 
-/* Aba Grafo ocupa a largura toda: esconde arquivos, divisores e painel direito (só nessa aba). */
-.workspace-graph > .sidebar,
-.workspace-graph > .col-split,
-.workspace-graph > .panel {
+/* Tela cheia do Grafo (botão no centro da aba): esconde arquivos, divisores e painel direito.
+   Sem tela cheia, as barras seguem como em todas as abas, com o estado de largura que já têm. */
+.workspace-full > .sidebar,
+.workspace-full > .col-split,
+.workspace-full > .panel {
   display: none;
 }
 

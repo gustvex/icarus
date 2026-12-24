@@ -76,6 +76,9 @@ export default function App() {
   const [status, setStatus] = useState("Abra uma pasta para começar.");
 
   const [view, setView] = useState<View>("editor");
+  // Tela cheia do Grafo: esconde as duas barras só na aba Grafo. Sai sozinha ao trocar de aba.
+  const [graphFull, setGraphFull] = useState(false);
+  const fullGraph = graphFull && view === "graph";
   const [terms, setTerms] = useState<TermInfo[]>([]);
   const [activeTermId, setActiveTermId] = useState<string | null>(null);
   // Perguntas de modelo e esforço abertas: sem escolha salva, ou quando o usuário pede outra.
@@ -421,6 +424,21 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Ao sair da aba Grafo, a tela cheia desliga.
+  useEffect(() => {
+    if (view !== "graph") setGraphFull(false);
+  }, [view]);
+
+  // Esc sai da tela cheia do Grafo (o Esc que fecha o detalhe do grafo para antes daqui).
+  useEffect(() => {
+    if (!fullGraph) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setGraphFull(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fullGraph]);
+
   // Cmd+S salva o arquivo aberto.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -462,7 +480,7 @@ export default function App() {
     };
   }, []);
 
-  // Ajustes na base da barra lateral; na aba Grafo, que oculta a barra, na base da própria aba.
+  // Ajustes na base da barra lateral; na tela cheia do Grafo, que oculta a barra, na base da própria aba.
   const renderSettingsFoot = (extra: string) => (
     <div className={`sidebar-foot ${extra}`.trim()}>
       <button
@@ -554,11 +572,11 @@ export default function App() {
       {!root && <Welcome onOpenFolder={openFolder} onOpenPalette={() => setPalette(true)} />}
 
       <div
-        className={`${root ? "workspace" : "workspace hidden"}${view === "graph" ? " workspace-graph" : ""}`}
+        className={`${root ? "workspace" : "workspace hidden"}${fullGraph ? " workspace-full" : ""}`}
         ref={workspaceRef}
         style={{
           gridTemplateColumns:
-            view === "graph"
+            fullGraph
               ? "minmax(0, 1fr)"
               : `${colLeft}px ${DIVIDER_PX}px minmax(${CENTER_MIN}px, 1fr) ${DIVIDER_PX}px ${colRight}px`,
         }}
@@ -577,7 +595,7 @@ export default function App() {
               <p className="muted">Abra uma pasta para ver os arquivos.</p>
             )}
           </div>
-          {view !== "graph" && renderSettingsFoot("")}
+          {renderSettingsFoot("")}
         </aside>
 
         <div
@@ -668,13 +686,18 @@ export default function App() {
 
             <div className={`view ${view === "graph" ? "" : "hidden"}`}>
               {root ? (
-                <BranchGraph root={root} version={treeVersion} />
+                <BranchGraph
+                  root={root}
+                  version={treeVersion}
+                  full={fullGraph}
+                  onToggleFull={() => setGraphFull((v) => !v)}
+                />
               ) : (
                 <div className="empty">
                   <p className="muted">Abra uma pasta para ver o grafo.</p>
                 </div>
               )}
-              {root && view === "graph" && renderSettingsFoot("graph-foot")}
+              {root && fullGraph && renderSettingsFoot("graph-foot")}
             </div>
           </div>
 
