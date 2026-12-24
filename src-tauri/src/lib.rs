@@ -1,6 +1,6 @@
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::fs;
@@ -14,11 +14,6 @@ use tauri::{AppHandle, Emitter, State};
 const IGNORED: &[&str] = &[".git", "node_modules", "target", "dist", ".DS_Store"];
 /// Limite para abrir um arquivo no editor (evita travar com arquivos enormes).
 const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
-const ANTHROPIC_URL: &str = "https://api.anthropic.com/v1/messages";
-const ANTHROPIC_VERSION: &str = "2023-06-01";
-/// Onde a chave pode ficar salva, relativo à pasta pessoal do usuário.
-/// Apps abertos pelo Finder não herdam variáveis do shell, por isso existe este arquivo.
-const KEY_FILE: &str = ".config/minicode/anthropic_api_key";
 
 #[derive(Default)]
 pub struct AppState {
@@ -45,12 +40,6 @@ pub struct Entry {
     name: String,
     path: String,
     is_dir: bool,
-}
-
-#[derive(Serialize, Deserialize, Clone)]
-pub struct ChatMessage {
-    role: String,
-    content: String,
 }
 
 fn root_of(state: &AppState) -> Result<PathBuf, String> {
@@ -402,86 +391,6 @@ fn term_close(id: String, state: State<AppState>) -> Result<(), String> {
     Ok(())
 }
 
-// ---------- Anthropic ----------
-
-fn key_path() -> Result<PathBuf, String> {
-    let home = std::env::var("HOME").map_err(|_| "Pasta pessoal não encontrada")?;
-    Ok(PathBuf::from(home).join(KEY_FILE))
-}
-
-fn anthropic_key() -> Option<String> {
-    if let Ok(k) = std::env::var("ANTHROPIC_API_KEY") {
-        if !k.trim().is_empty() {
-            return Some(k.trim().to_string());
-        }
-    }
-    let path = key_path().ok()?;
-    fs::read_to_string(path)
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-}
-
-#[tauri::command]
-fn has_anthropic_key() -> bool {
-    anthropic_key().is_some()
-}
-
-#[tauri::command]
-fn save_anthropic_key(key: String) -> Result<(), String> {
-    let key = key.trim();
-    if key.is_empty() {
-        return Err("A chave está vazia".into());
-    }
-    let path = key_path()?;
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    }
-    fs::write(&path, key).map_err(|e| e.to_string())?;
-    // Só o seu usuário pode ler o arquivo.
-    use std::os::unix::fs::PermissionsExt;
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn ask_claude(model: String, messages: Vec<ChatMessage>) -> Result<String, String> {
-    let key = anthropic_key().ok_or_else(|| {
-        "Nenhuma chave da Anthropic. Salve sua chave no painel Claude.".to_string()
-    })?;
-    let body = serde_json::json!({
-        "model": model,
-        "max_tokens": 4096,
-        "messages": messages,
-    });
-    let resp = reqwest::Client::new()
-        .post(ANTHROPIC_URL)
-        .header("x-api-key", key)
-        .header("anthropic-version", ANTHROPIC_VERSION)
-        .json(&body)
-        .send()
-        .await
-        .map_err(|e| format!("Sem conexão com a Anthropic: {e}"))?;
-
-    let status = resp.status();
-    let value: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
-    if !status.is_success() {
-        let msg = value["error"]["message"]
-            .as_str()
-            .unwrap_or("erro desconhecido");
-        return Err(format!("Anthropic ({status}): {msg}"));
-    }
-    Ok(value["content"]
-        .as_array()
-        .map(|blocks| {
-            blocks
-                .iter()
-                .filter_map(|b| b["text"].as_str())
-                .collect::<Vec<_>>()
-                .join("")
-        })
-        .unwrap_or_default())
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -505,9 +414,6 @@ pub fn run() {
             term_write,
             term_resize,
             term_close,
-            has_anthropic_key,
-            save_anthropic_key,
-            ask_claude,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -214,9 +214,8 @@ function PrView({ root, onStatus }: { root: string; onStatus: (msg: string) => v
   );
 }
 
-type ChatEntry = { role: "user" | "assistant"; label: string; content: string };
-
-const DEFAULT_MODEL = "claude-sonnet-5-6";
+const CLAUDE_HINT =
+  "Sem API: o texto é copiado e você cola no terminal do Claude Code, que usa o seu plano.";
 
 function ClaudeView({
   activeFile,
@@ -226,36 +225,17 @@ function ClaudeView({
   activeFile: ActiveFile | null;
   onStatus: (msg: string) => void;
 }) {
-  const [hasKey, setHasKey] = useState<boolean | null>(null);
-  const [keyInput, setKeyInput] = useState("");
-  const [model, setModel] = useState(DEFAULT_MODEL);
   const [includeFile, setIncludeFile] = useState(true);
   const [includeDiff, setIncludeDiff] = useState(false);
   const [prompt, setPrompt] = useState("");
-  const [chat, setChat] = useState<ChatEntry[]>([]);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    invoke<boolean>("has_anthropic_key").then(setHasKey).catch(() => setHasKey(false));
-  }, []);
-
-  const saveKey = async () => {
-    try {
-      await invoke("save_anthropic_key", { key: keyInput });
-      setKeyInput("");
-      setHasKey(true);
-      onStatus("Chave da Anthropic salva.");
-    } catch (e) {
-      onStatus(String(e));
-    }
-  };
-
-  const send = async () => {
+  const copyForTerminal = async () => {
     const question = prompt.trim();
     if (!question || busy) return;
     setBusy(true);
     try {
-      // O contexto vai junto com a pergunta, mas o histórico mostra só o que você escreveu.
+      // O contexto vai junto com a pergunta, pronto para colar no terminal do Claude Code.
       const parts: string[] = [];
       if (includeFile && activeFile) {
         parts.push(`Arquivo aberto: ${activeFile.path}\n\`\`\`\n${activeFile.content}\n\`\`\``);
@@ -266,20 +246,12 @@ function ClaudeView({
           parts.push(`Diff atual (git):\n\`\`\`diff\n${diff.slice(0, 60000)}\n\`\`\``);
         }
       }
-      const apiMessages = [
-        ...chat.map((c) => ({ role: c.role, content: c.content })),
-        { role: "user" as const, content: [...parts, question].join("\n\n") },
-      ];
-      const reply = await invoke<string>("ask_claude", { model, messages: apiMessages });
-      setChat((prev) => [
-        ...prev,
-        { role: "user", label: question, content: apiMessages[apiMessages.length - 1].content },
-        { role: "assistant", label: reply, content: reply },
-      ]);
+      const text = [...parts, question].join("\n\n");
+      await navigator.clipboard.writeText(text);
       setPrompt("");
+      onStatus("Copiado. Cole no terminal do Claude Code (Cmd+V).");
     } catch (e) {
       onStatus(String(e));
-      setChat((prev) => [...prev, { role: "assistant", label: `Erro: ${e}`, content: "" }]);
     } finally {
       setBusy(false);
     }
@@ -287,28 +259,7 @@ function ClaudeView({
 
   return (
     <div className="stack">
-      {hasKey === false && (
-        <div className="key-box">
-          <p className="muted">
-            Cole sua chave da API da Anthropic. Ela fica salva só no seu computador.
-          </p>
-          <input
-            type="password"
-            placeholder="sk-ant-…"
-            value={keyInput}
-            onChange={(e) => setKeyInput(e.target.value)}
-          />
-          <button onClick={saveKey} disabled={!keyInput.trim()}>
-            Salvar chave
-          </button>
-        </div>
-      )}
-      {hasKey && <p className="muted small">Chave da Anthropic configurada.</p>}
-
-      <label className="field">
-        Modelo
-        <input value={model} onChange={(e) => setModel(e.target.value)} />
-      </label>
+      <p className="muted small">{CLAUDE_HINT}</p>
 
       <div className="checks">
         <label>
@@ -329,30 +280,18 @@ function ClaudeView({
         </label>
       </div>
 
-      <div className="chat">
-        {chat.map((c, i) => (
-          <div key={i} className={`bubble ${c.role}`}>
-            {c.label}
-          </div>
-        ))}
-        {busy && <div className="muted small">Claude está respondendo…</div>}
-      </div>
-
       <textarea
         rows={4}
-        placeholder="Pergunte algo sobre o arquivo ou a worktree… (Cmd+Enter envia)"
+        placeholder="Escreva a pergunta para o Claude Code… (Cmd+Enter copia)"
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
         onKeyDown={(e) => {
-          if ((e.metaKey || e.ctrlKey) && e.key === "Enter") send();
+          if ((e.metaKey || e.ctrlKey) && e.key === "Enter") copyForTerminal();
         }}
       />
       <div className="row-buttons">
-        <button onClick={send} disabled={busy || !prompt.trim()}>
-          Enviar
-        </button>
-        <button onClick={() => setChat([])} disabled={busy || chat.length === 0}>
-          Limpar conversa
+        <button onClick={copyForTerminal} disabled={busy || !prompt.trim()}>
+          Copiar para o terminal
         </button>
       </div>
     </div>
