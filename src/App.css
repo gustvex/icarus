@@ -14,7 +14,7 @@
   --accent: #e8e9ee;
 
   --success: #8fb39a;
-  --warning: #aaaaae;
+  --warning: #e8e9ee;
   --error: #d09292;
   --info: #8fa9c6;
   --keyword: #b9b2d8;
@@ -2660,7 +2660,7 @@ kbd {
 }
 
 .wt-card.current {
-  border-color: #ffb547;
+  border-color: var(--accent);
 }
 
 .wt-card-head {
