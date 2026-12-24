@@ -12,8 +12,25 @@ export type Pr = {
   headRefName: string;
   baseRefName: string;
   isDraft: boolean;
+  state: "OPEN" | "CLOSED" | "MERGED";
   url: string;
   author: { login: string } | null;
+};
+
+/** Estado visível do PR: rascunho e aberto vêm do GitHub; mesclado e fechado são estados próprios. */
+export type PrEstado = "open" | "draft" | "merged" | "closed";
+
+export function prEstado(pr: Pr): PrEstado {
+  if (pr.state === "MERGED") return "merged";
+  if (pr.state === "CLOSED") return "closed";
+  return pr.isDraft ? "draft" : "open";
+}
+
+export const PR_ESTADO: Record<PrEstado, { texto: string; icone: "pr-aberto" | "pr-rascunho" | "pr-mesclado" | "fechar" }> = {
+  open: { texto: "Aberto", icone: "pr-aberto" },
+  draft: { texto: "Rascunho", icone: "pr-rascunho" },
+  merged: { texto: "Mesclado", icone: "pr-mesclado" },
+  closed: { texto: "Fechado", icone: "fechar" },
 };
 
 type PrFile = { path: string; additions?: number; deletions?: number };
@@ -80,12 +97,12 @@ export function PrCorner({
             type="button"
             className={`pr-chip${selected === pr.number ? " picked" : ""}`}
             onClick={(e) => onSelect(pr, e.currentTarget)}
-            title={`${pr.title}${pr.isDraft ? " (rascunho)" : ""} · ${pr.headRefName} → ${pr.baseRefName}`}
+            title={`${pr.title} (${PR_ESTADO[prEstado(pr)].texto.toLowerCase()}) · ${pr.headRefName} → ${pr.baseRefName}`}
           >
             <DesignIcon
-              name={pr.isDraft ? "pr-rascunho" : "pr-aberto"}
+              name={PR_ESTADO[prEstado(pr)].icone}
               size={16}
-              className={pr.isDraft ? "pr-state draft" : "pr-state open"}
+              className={`pr-state ${prEstado(pr)}`}
             />
             <span className="pr-chip-num">#{pr.number}</span>
             <span className="pr-chip-title">{pr.title}</span>
@@ -144,7 +161,7 @@ export function PrDetails({ pr }: { pr: Pr }) {
           <code>{pr.baseRefName}</code>
         </dd>
         <dt>Estado</dt>
-        <dd>{pr.isDraft ? "Rascunho" : "Aberto"}</dd>
+        <dd>{PR_ESTADO[prEstado(pr)].texto}</dd>
       </dl>
       <button onClick={() => openUrl(pr.url)}>Abrir no GitHub</button>
 

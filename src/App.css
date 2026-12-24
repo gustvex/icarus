@@ -1350,6 +1350,14 @@ button.primary:hover:not(:disabled) {
   color: var(--warning);
 }
 
+.bg-pill.merged .bg-pill-state {
+  color: var(--accent);
+}
+
+.bg-pill.closed .bg-pill-state {
+  color: var(--text-2);
+}
+
 .ref {
   flex: none;
   height: 20px;
@@ -1595,13 +1603,15 @@ button.primary:hover:not(:disabled) {
   display: block;
 }
 
-/* Aba Grafo: mesma base da barra lateral, no canto inferior esquerdo (240 px, como a barra). */
+/* Aba Grafo em tela cheia: os três botões ficam soltos no canto inferior esquerdo, sem caixa. */
 .graph-foot {
   align-self: flex-start;
-  width: 240px;
+  width: auto;
   box-sizing: border-box;
   margin-top: 0;
-  border-right: 1px solid var(--glass-line);
+  padding: 6px 12px;
+  border: 0;
+  background: none;
 }
 
 /* Abre para cima e para a direita, a partir do botão; fica dentro da janela. */
@@ -2429,6 +2439,14 @@ kbd {
 
 .pr-corner .pr-state.draft {
   color: var(--warning);
+}
+
+.pr-corner .pr-state.merged {
+  color: var(--accent);
+}
+
+.pr-corner .pr-state.closed {
+  color: var(--text-2);
 }
 
 /* Detalhe de PR: painel de 300 px logo abaixo do bloco de PRs, no canto direito. */

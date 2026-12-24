@@ -418,10 +418,12 @@ fn github_prs(state: State<AppState>) -> Result<String, String> {
     run_cmd(Command::new("gh").current_dir(&root).args([
         "pr",
         "list",
+        "--state",
+        "all",
         "--limit",
         "30",
         "--json",
-        "number,title,headRefName,baseRefName,author,isDraft,url",
+        "number,title,headRefName,baseRefName,author,isDraft,state,url",
     ]))
 }
 
@@ -435,7 +437,7 @@ fn github_pr_detail(number: u32, state: State<AppState>) -> Result<String, Strin
         "view",
         num.as_str(),
         "--json",
-        "number,title,author,headRefName,baseRefName,url,isDraft,files",
+        "number,title,author,headRefName,baseRefName,url,isDraft,state,files",
     ]))
 }
 

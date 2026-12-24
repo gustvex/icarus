@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { PrCorner, PrDetails, type Pr } from "./PrPanel";
+import { PR_ESTADO, PrCorner, PrDetails, prEstado, type Pr } from "./PrPanel";
 import { WorktreesView } from "./WorktreesView";
 import { useThemeState, type ThemeColors, type TokenKey } from "./themes";
 
@@ -29,6 +29,7 @@ type Arm = {
   lane: number;
   tipHash: string;
   forkHash: string | null;
+  mergeHash: string | null; // commit de mesclagem na main, quando o PR está mesclado
   hashes: string[];
 };
 
@@ -185,7 +186,12 @@ function buildGraph(commits: Commit[], prs: Pr[]): Graph {
       laneOf.set(at, lane);
       at = byHash.get(at)?.parents[0];
     }
-    arms.push({ pr, lane, tipHash: tip.hash, forkHash: at && main.has(at) ? at : null, hashes });
+    // PR mesclado: o commit de mesclagem na main tem a ponta como segundo pai. O braço volta até ele.
+    const mergeHash =
+      pr.state === "MERGED"
+        ? (commits.find((c) => main.has(c.hash) && c.parents.includes(tip.hash))?.hash ?? null)
+        : null;
+    arms.push({ pr, lane, tipHash: tip.hash, forkHash: at && main.has(at) ? at : null, mergeHash, hashes });
   }
 
   const shown = commits.filter((c) => laneOf.has(c.hash));
@@ -260,17 +266,41 @@ function GraphLines({
           ? `M ${x} ${rowY(lowest)} L ${x} ${rowY(tipRow)}`
           : null;
     }
-    if (!d) return;
+    // PR mesclado: da ponta sobe pela lane até a linha do merge e volta à main nessa linha.
+    const mergeRow = arm.mergeHash ? graph.rowOf.get(arm.mergeHash) : undefined;
+    let back: string | null = null;
+    if (mergeRow !== undefined && mergeRow < tipRow) {
+      const yM = rowY(mergeRow);
+      const yT = rowY(tipRow);
+      const r = Math.min(CORNER_R, yT - yM, x - laneX(0));
+      back =
+        r > 0
+          ? `M ${x} ${yT} L ${x} ${yM + r} Q ${x} ${yM} ${x - r} ${yM} L ${laneX(0)} ${yM}`
+          : `M ${x} ${yT} L ${x} ${yM} L ${laneX(0)} ${yM}`;
+    }
+    if (!d && !back) return;
     items.push(
       <g key={`arm-${arm.pr.number}`} opacity={dim ? DIM : 1}>
-        <path
-          d={d}
-          fill="none"
-          stroke={armColor(arm.lane)}
-          strokeWidth={isSel ? ARM_ON_W : ARM_W}
-          strokeLinejoin="round"
-          filter={isSel ? "url(#bg-glow)" : undefined}
-        />
+        {d && (
+          <path
+            d={d}
+            fill="none"
+            stroke={armColor(arm.lane)}
+            strokeWidth={isSel ? ARM_ON_W : ARM_W}
+            strokeLinejoin="round"
+            filter={isSel ? "url(#bg-glow)" : undefined}
+          />
+        )}
+        {back && (
+          <path
+            d={back}
+            fill="none"
+            stroke={armColor(arm.lane)}
+            strokeWidth={isSel ? ARM_ON_W : ARM_W}
+            strokeLinejoin="round"
+            filter={isSel ? "url(#bg-glow)" : undefined}
+          />
+        )}
         {rows.map((r) => (
           <circle
             key={`arm-node-${arm.pr.number}-${r}`}
@@ -684,11 +714,12 @@ export function BranchGraph({
                       .map((arm) => {
                         const armColor = laneColor(arm.lane);
                         const dimmed = pickedPr !== null && pickedPr.number !== arm.pr.number;
+                        const estado = prEstado(arm.pr);
                         return (
                           <button
                             key={arm.pr.number}
                             type="button"
-                            className={`bg-pill ${arm.pr.isDraft ? "draft" : "open"}${dimmed ? " dim" : ""}`}
+                            className={`bg-pill ${estado}${dimmed ? " dim" : ""}`}
                             style={{ left: laneX(arm.lane) + PILL_OFFSET, "--arm": armColor } as CSSProperties}
                             title={arm.pr.title}
                             onClick={(e) => {
@@ -698,7 +729,7 @@ export function BranchGraph({
                           >
                             <span className="bg-pill-num">#{arm.pr.number}</span>
                             <span className="bg-pill-title">{arm.pr.title}</span>
-                            <span className="bg-pill-state">{arm.pr.isDraft ? "Rascunho" : "Aberto"}</span>
+                            <span className="bg-pill-state">{PR_ESTADO[estado].texto}</span>
                           </button>
                         );
                       })}
