@@ -4,7 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import CodeMirror from "@uiw/react-codemirror";
 import { FileTree } from "./FileTree";
-import { SidePanel } from "./SidePanel";
+import { PrView, SidePanel } from "./SidePanel";
 import { BranchGraph } from "./BranchGraph";
 import { TerminalLauncher, TerminalSurface, modelName, type Place, type TermInfo } from "./Terminals";
 import { TerminalChooser } from "./TerminalChooser";
@@ -27,6 +27,19 @@ const VIEWS: { id: View; label: string }[] = [
 const ASK_MODE_KEY = "minicode.askMode";
 const readAskMode = (): AskMode => (localStorage.getItem(ASK_MODE_KEY) === "terminal" ? "terminal" : "tela");
 
+// Colunas laterais: larguras em pixels, guardadas entre aberturas do app.
+const COL_LEFT_KEY = "minicode.colLeft";
+const COL_RIGHT_KEY = "minicode.colRight";
+const COL_LEFT_MIN = 200;
+const COL_RIGHT_MIN = 260;
+const CENTER_MIN = 320;
+const DIVIDER_PX = 6;
+
+const readWidth = (key: string, fallback: number, min: number): number => {
+  const n = parseInt(localStorage.getItem(key) ?? "", 10);
+  return Number.isFinite(n) ? Math.max(n, min) : fallback;
+};
+
 export default function App() {
   const [root, setRoot] = useState<string | null>(null);
   const [files, setFiles] = useState<OpenFile[]>([]);
@@ -44,6 +57,9 @@ export default function App() {
   const [dockHeight, setDockHeight] = useState(260);
   const mainRef = useRef<HTMLElement>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const [colLeft, setColLeft] = useState(() => readWidth(COL_LEFT_KEY, 240, COL_LEFT_MIN));
+  const [colRight, setColRight] = useState(() => readWidth(COL_RIGHT_KEY, 340, COL_RIGHT_MIN));
 
   // Refs para usar o valor mais recente dentro de atalhos e eventos.
   const filesRef = useRef(files);
@@ -237,6 +253,31 @@ export default function App() {
     window.addEventListener("pointerup", up);
   };
 
+  // Divisórias entre as colunas: arrastar muda a largura, respeitando os mínimos
+  // e deixando o centro com pelo menos CENTER_MIN. A largura final é guardada.
+  const startColDrag = (side: "left" | "right") => (e: ReactPointerEvent) => {
+    e.preventDefault();
+    const ws = workspaceRef.current?.getBoundingClientRect();
+    if (!ws) return;
+    const other = side === "left" ? colRight : colLeft;
+    const min = side === "left" ? COL_LEFT_MIN : COL_RIGHT_MIN;
+    const maxWidth = ws.width - other - CENTER_MIN - DIVIDER_PX * 2;
+    let width = side === "left" ? colLeft : colRight;
+    const move = (ev: PointerEvent) => {
+      const raw = side === "left" ? ev.clientX - ws.left : ws.right - ev.clientX;
+      width = Math.round(Math.min(Math.max(raw, min), Math.max(maxWidth, min)));
+      if (side === "left") setColLeft(width);
+      else setColRight(width);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      localStorage.setItem(side === "left" ? COL_LEFT_KEY : COL_RIGHT_KEY, String(width));
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
   // Cmd+S salva o arquivo aberto.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -291,20 +332,46 @@ export default function App() {
         </span>
       </header>
 
-      <div className="workspace">
+      <div
+        className="workspace"
+        ref={workspaceRef}
+        style={{
+          gridTemplateColumns: `${colLeft}px ${DIVIDER_PX}px minmax(${CENTER_MIN}px, 1fr) ${DIVIDER_PX}px ${colRight}px`,
+        }}
+      >
         <aside className="sidebar glass">
-          <div className="pane-title">Arquivos</div>
-          {root ? (
-            <FileTree
-              root={root}
-              version={treeVersion}
-              activePath={activePath}
-              onOpenFile={openFile}
-            />
-          ) : (
-            <p className="muted">Abra uma pasta para ver os arquivos.</p>
-          )}
+          <div className="files-pane">
+            <div className="pane-title">Arquivos</div>
+            {root ? (
+              <FileTree
+                root={root}
+                version={treeVersion}
+                activePath={activePath}
+                onOpenFile={openFile}
+              />
+            ) : (
+              <p className="muted">Abra uma pasta para ver os arquivos.</p>
+            )}
+          </div>
+          <section className="prs-pane" aria-label="Pull requests">
+            <div className="pane-title">Pull requests</div>
+            <div className="prs-body">
+              {root ? (
+                <PrView root={root} version={treeVersion} onStatus={setStatus} />
+              ) : (
+                <p className="muted">Abra uma pasta para ver os PRs.</p>
+              )}
+            </div>
+          </section>
         </aside>
+
+        <div
+          className="col-split"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Redimensionar coluna da esquerda"
+          onPointerDown={startColDrag("left")}
+        />
 
         <main className="editor-area" ref={mainRef}>
           <div className="view-bar glass">
@@ -453,6 +520,14 @@ export default function App() {
             </>
           )}
         </main>
+
+        <div
+          className="col-split"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Redimensionar coluna da direita"
+          onPointerDown={startColDrag("right")}
+        />
 
         <SidePanel root={root} version={treeVersion} activeFile={active} onStatus={setStatus} />
       </div>

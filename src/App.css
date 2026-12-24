@@ -157,6 +157,55 @@ code {
   border-left: 1px solid var(--glass-line);
 }
 
+/* Coluna da esquerda: arquivos em cima, Pull requests logo abaixo, sem rolar para ver os PRs. */
+.files-pane {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.files-pane .tree {
+  flex: 1;
+  min-height: 0;
+}
+
+.prs-pane {
+  flex: 0 0 46%;
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--glass-line);
+}
+
+.prs-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 10px 10px;
+}
+
+/* Divisórias arrastáveis entre as três colunas. */
+.col-split {
+  position: relative;
+  z-index: 3;
+  width: 6px;
+  cursor: col-resize;
+  flex: none;
+}
+
+.col-split:hover::after,
+.col-split:active::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 2px;
+  background: var(--accent);
+  opacity: 0.6;
+}
+
 .pane-title {
   padding: 10px 12px 6px;
   font-size: 11px;

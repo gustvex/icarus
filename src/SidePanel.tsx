@@ -12,20 +12,21 @@ type Props = {
   onStatus: (msg: string) => void;
 };
 
-type Tab = "git" | "prs" | "claude";
+type Tab = "git" | "claude";
 
-export function SidePanel({ root, version, activeFile, onStatus }: Props) {
+/** Coluna da direita: Git e Claude. Pull requests fica na coluna da esquerda. */
+export function SidePanel({ root, activeFile, onStatus }: Props) {
   const [tab, setTab] = useState<Tab>("git");
   return (
     <aside className="panel">
       <nav className="panel-tabs">
-        {(["git", "prs", "claude"] as Tab[]).map((t) => (
+        {(["git", "claude"] as Tab[]).map((t) => (
           <button
             key={t}
             className={tab === t ? "active" : ""}
             onClick={() => setTab(t)}
           >
-            {t === "git" ? "Git" : t === "prs" ? "Pull requests" : "Claude"}
+            {t === "git" ? "Git" : "Claude"}
           </button>
         ))}
       </nav>
@@ -34,7 +35,6 @@ export function SidePanel({ root, version, activeFile, onStatus }: Props) {
         {root && tab === "git" && (
           <GitView root={root} activeFile={activeFile} onStatus={onStatus} />
         )}
-        {root && tab === "prs" && <PrView root={root} version={version} onStatus={onStatus} />}
         {root && tab === "claude" && (
           <ClaudeView root={root} activeFile={activeFile} onStatus={onStatus} />
         )}
@@ -99,7 +99,7 @@ type Pr = {
 };
 
 
-function PrView({
+export function PrView({
   root,
   version,
   onStatus,
