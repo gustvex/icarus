@@ -1,0 +1,377 @@
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
+import CodeMirror from "@uiw/react-codemirror";
+import { FileTree } from "./FileTree";
+import { SidePanel } from "./SidePanel";
+import { BranchGraph } from "./BranchGraph";
+import { TerminalLauncher, TerminalSurface, modelName, type Place, type TermInfo } from "./Terminals";
+import { forgetTerm } from "./terminalBus";
+import { languageFor } from "./languages";
+import "./App.css";
+
+type OpenFile = { path: string; name: string; content: string; saved: string };
+type View = "editor" | "terminals" | "graph";
+
+const VIEWS: { id: View; label: string }[] = [
+  { id: "editor", label: "Editor" },
+  { id: "terminals", label: "Terminais" },
+  { id: "graph", label: "Grafo" },
+];
+
+export default function App() {
+  const [root, setRoot] = useState<string | null>(null);
+  const [files, setFiles] = useState<OpenFile[]>([]);
+  const [activePath, setActivePath] = useState<string | null>(null);
+  const [treeVersion, setTreeVersion] = useState(0);
+  const [status, setStatus] = useState("Abra uma pasta para começar.");
+
+  const [view, setView] = useState<View>("editor");
+  const [terms, setTerms] = useState<TermInfo[]>([]);
+  const [activeTerm, setActiveTerm] = useState<Record<Place, string | null>>({ tab: null, bottom: null });
+  const [launcherOpen, setLauncherOpen] = useState(false);
+  const [dockHeight, setDockHeight] = useState(260);
+  const mainRef = useRef<HTMLElement>(null);
+
+  // Refs para usar o valor mais recente dentro de atalhos e eventos.
+  const filesRef = useRef(files);
+  filesRef.current = files;
+  const activeRef = useRef(activePath);
+  activeRef.current = activePath;
+
+  const active = files.find((f) => f.path === activePath) ?? null;
+
+  const openPath = async (picked: string) => {
+    try {
+      const opened = await invoke<string>("open_workspace", { path: picked });
+      setRoot(opened);
+      setFiles([]);
+      setActivePath(null);
+      setTreeVersion((v) => v + 1);
+      setStatus(`Pasta aberta: ${opened}`);
+    } catch (e) {
+      setStatus(String(e));
+    }
+  };
+
+  const openFolder = async () => {
+    const picked = await openDialog({ directory: true, multiple: false });
+    if (typeof picked === "string") await openPath(picked);
+  };
+
+  // Se o app foi aberto com uma pasta na linha de comando, abre essa pasta.
+  useEffect(() => {
+    invoke<string | null>("startup_folder")
+      .then((path) => {
+        if (path) openPath(path);
+      })
+      .catch(() => {});
+    // Só na primeira abertura.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const openFile = async (path: string) => {
+    if (filesRef.current.some((f) => f.path === path)) {
+      setActivePath(path);
+      return;
+    }
+    try {
+      const content = await invoke<string>("read_file", { path });
+      const name = path.split("/").pop() ?? path;
+      setFiles((prev) => [...prev, { path, name, content, saved: content }]);
+      setActivePath(path);
+      setStatus(`Aberto: ${name}`);
+    } catch (e) {
+      setStatus(String(e));
+    }
+  };
+
+  const updateContent = (path: string, content: string) => {
+    setFiles((prev) => prev.map((f) => (f.path === path ? { ...f, content } : f)));
+  };
+
+  const saveFile = useCallback(async (path: string) => {
+    const file = filesRef.current.find((f) => f.path === path);
+    if (!file) return;
+    try {
+      await invoke("write_file", { path, content: file.content });
+      setFiles((prev) =>
+        prev.map((f) => (f.path === path ? { ...f, saved: file.content } : f)),
+      );
+      setStatus(`Salvo: ${file.name}`);
+    } catch (e) {
+      setStatus(String(e));
+    }
+  }, []);
+
+  const closeFile = async (path: string) => {
+    const file = filesRef.current.find((f) => f.path === path);
+    if (!file) return;
+    if (file.content !== file.saved) {
+      const discard = await ask(`"${file.name}" tem alterações não salvas. Descartar?`, {
+        title: "minicode",
+        kind: "warning",
+      });
+      if (!discard) return;
+    }
+    setFiles((prev) => prev.filter((f) => f.path !== path));
+    if (activeRef.current === path) {
+      const rest = filesRef.current.filter((f) => f.path !== path);
+      setActivePath(rest.length ? rest[rest.length - 1].path : null);
+    }
+  };
+
+  // ----- Terminais -----
+
+  const openTerminal = async (model: string, place: Place) => {
+    setLauncherOpen(false);
+    const id = `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    try {
+      await invoke("term_open", { id, model });
+      setTerms((prev) => [...prev, { id, model, place, ended: false }]);
+      setActiveTerm((prev) => ({ ...prev, [place]: id }));
+      if (place === "tab") setView("terminals");
+      setStatus(`Terminal aberto com ${modelName(model)}.`);
+    } catch (e) {
+      setStatus(String(e));
+    }
+  };
+
+  const closeTerminal = async (id: string) => {
+    const closed = terms.find((t) => t.id === id);
+    await invoke("term_close", { id }).catch(() => {});
+    forgetTerm(id);
+    if (closed) {
+      const sameGroup = terms.filter((t) => t.id !== id && t.place === closed.place);
+      setActiveTerm((prev) =>
+        prev[closed.place] === id
+          ? { ...prev, [closed.place]: sameGroup[sameGroup.length - 1]?.id ?? null }
+          : prev,
+      );
+    }
+    setTerms((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const selectTerminal = (place: Place) => (id: string) =>
+    setActiveTerm((prev) => ({ ...prev, [place]: id }));
+
+  // Marca o terminal como encerrado quando o processo do Claude Code termina.
+  useEffect(() => {
+    const unlisten = listen<string>("term-exit", (e) => {
+      setTerms((prev) => prev.map((t) => (t.id === e.payload ? { ...t, ended: true } : t)));
+    });
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, []);
+
+  // Arrastar a borda do painel de terminal de baixo.
+  const startDockDrag = (e: ReactPointerEvent) => {
+    e.preventDefault();
+    const move = (ev: PointerEvent) => {
+      const rect = mainRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const h = rect.bottom - ev.clientY;
+      setDockHeight(Math.min(Math.max(h, 120), rect.height - 140));
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  // Cmd+S salva o arquivo aberto.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (activeRef.current) saveFile(activeRef.current);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [saveFile]);
+
+  // Quando algo muda no disco (você ou um agente), atualiza a árvore
+  // e recarrega abas abertas que não têm edições pendentes.
+  useEffect(() => {
+    const unlisten = listen<string[]>("fs-changed", async (event) => {
+      setTreeVersion((v) => v + 1);
+      for (const file of filesRef.current) {
+        if (!event.payload.includes(file.path)) continue;
+        if (file.content !== file.saved) continue;
+        try {
+          const fresh = await invoke<string>("read_file", { path: file.path });
+          if (fresh !== file.content) {
+            setFiles((prev) =>
+              prev.map((f) =>
+                f.path === file.path && f.content === file.saved
+                  ? { ...f, content: fresh, saved: fresh }
+                  : f,
+              ),
+            );
+          }
+        } catch {
+          // Arquivo removido ou não é mais texto: mantém a aba como está.
+        }
+      }
+    });
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, []);
+
+  const tabTerms = terms.filter((t) => t.place === "tab");
+  const bottomTerms = terms.filter((t) => t.place === "bottom");
+
+  return (
+    <div className="app">
+      <header className="topbar glass">
+        <strong className="brand">minicode</strong>
+        <button onClick={openFolder}>Abrir pasta</button>
+        <span className="root-path" title={root ?? ""}>
+          {root ?? "Nenhuma pasta aberta"}
+        </span>
+      </header>
+
+      <div className="workspace">
+        <aside className="sidebar glass">
+          <div className="pane-title">Arquivos</div>
+          {root ? (
+            <FileTree
+              root={root}
+              version={treeVersion}
+              activePath={activePath}
+              onOpenFile={openFile}
+            />
+          ) : (
+            <p className="muted">Abra uma pasta para ver os arquivos.</p>
+          )}
+        </aside>
+
+        <main className="editor-area" ref={mainRef}>
+          <div className="view-bar glass">
+            <div className="seg" role="tablist">
+              {VIEWS.map((v) => (
+                <button
+                  key={v.id}
+                  role="tab"
+                  aria-selected={view === v.id}
+                  className={view === v.id ? "active" : ""}
+                  onClick={() => setView(v.id)}
+                >
+                  {v.id === "terminals" && tabTerms.length > 0
+                    ? `${v.label} · ${tabTerms.length}`
+                    : v.label}
+                </button>
+              ))}
+            </div>
+            <button onClick={() => setLauncherOpen(true)} disabled={!root}>
+              + Terminal
+            </button>
+          </div>
+
+          <div className="view-body">
+            <div className={`view ${view === "editor" ? "" : "hidden"}`}>
+              {files.length > 0 && (
+                <div className="tabs">
+                  {files.map((f) => (
+                    <div
+                      key={f.path}
+                      className={`tab ${f.path === activePath ? "tab-active" : ""}`}
+                      onClick={() => setActivePath(f.path)}
+                    >
+                      <span>
+                        {f.name}
+                        {f.content !== f.saved ? " ●" : ""}
+                      </span>
+                      <button
+                        className="tab-close"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          closeFile(f.path);
+                        }}
+                        aria-label={`Fechar ${f.name}`}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {active ? (
+                <CodeMirror
+                  key={active.path}
+                  className="editor"
+                  value={active.content}
+                  height="100%"
+                  theme="dark"
+                  extensions={languageFor(active.name)}
+                  onChange={(value) => updateContent(active.path, value)}
+                />
+              ) : (
+                <div className="empty">
+                  <p>Escolha um arquivo na árvore para editar.</p>
+                  <p className="muted">Cmd+S salva o arquivo aberto.</p>
+                </div>
+              )}
+            </div>
+
+            <div className={`view ${view === "terminals" ? "" : "hidden"}`}>
+              <TerminalSurface
+                place="tab"
+                sessions={terms}
+                activeId={activeTerm.tab}
+                onSelect={selectTerminal("tab")}
+                onAdd={() => setLauncherOpen(true)}
+                onClose={closeTerminal}
+              />
+            </div>
+
+            <div className={`view ${view === "graph" ? "" : "hidden"}`}>
+              {root ? (
+                <BranchGraph root={root} version={treeVersion} />
+              ) : (
+                <div className="empty">
+                  <p className="muted">Abra uma pasta para ver o grafo.</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {bottomTerms.length > 0 && (
+            <>
+              <div
+                className="dock-handle"
+                role="separator"
+                aria-orientation="horizontal"
+                onPointerDown={startDockDrag}
+              />
+              <div className="dock glass-solid" style={{ height: dockHeight }}>
+                <TerminalSurface
+                  place="bottom"
+                  sessions={terms}
+                  activeId={activeTerm.bottom}
+                  onSelect={selectTerminal("bottom")}
+                  onAdd={() => setLauncherOpen(true)}
+                  onClose={closeTerminal}
+                />
+              </div>
+            </>
+          )}
+        </main>
+
+        <SidePanel root={root} activeFile={active} onStatus={setStatus} />
+      </div>
+
+      <footer className="statusbar glass">{status}</footer>
+
+      {launcherOpen && (
+        <TerminalLauncher onCancel={() => setLauncherOpen(false)} onConfirm={openTerminal} />
+      )}
+    </div>
+  );
+}
