@@ -294,8 +294,8 @@ export default function App() {
     try {
       await invoke("term_open", { id, model, effort });
       setTerms((prev) => [...prev, { id, model, effort, ended: false, forma, pasta: root ?? "" }]);
-      // Na frente (Ctrl+`), a aba nova vira a ativa e o TerminalPane pega o foco ao montar.
-      // No "+", ela entra em segundo plano e só vira ativa se não houver outra.
+      // Na frente, a aba nova vira a ativa e o TerminalPane pega o foco ao montar.
+      // Sem isso (só no "+" das abas), ela entra ao lado e só vira ativa se não houver outra.
       setActiveTermId((cur) => (naFrente ? id : (cur ?? id)));
       setView("terminals");
       setStatus(
@@ -316,14 +316,15 @@ export default function App() {
     },
     [root, openTerminal],
   );
-  // "+" e barra lateral. Sem argumentos: são usadas direto como onClick.
+  // "+" das abas, dentro de Terminais. Sem argumentos: são usadas direto como onClick.
   const requestTerminal = useCallback(() => abrirComEscolha(false), [abrirComEscolha]);
-  // Ctrl+` e "Novo terminal" dos Comandos.
+  // Ctrl+`, "+" da barra lateral e "Novo terminal" dos Comandos.
   const novoTerminalNaFrente = useCallback(() => abrirComEscolha(true), [abrirComEscolha]);
 
   // Pergunta de novo (comando "Novo terminal com outra escolha..." e tela Terminais vazia).
+  // O terminal que sair daqui vem para a frente.
   const askNewChoice = useCallback(() => {
-    if (root) setAsking("fundo");
+    if (root) setAsking("frente");
   }, [root]);
 
   // Resposta das perguntas: guarda a escolha e abre o terminal.
@@ -672,7 +673,7 @@ export default function App() {
       onFechar={() => setSettingsOpen(false)}
       podeTerminal={!!root}
       onComandos={() => setPalette(true)}
-      onNovoTerminal={requestTerminal}
+      onNovoTerminal={novoTerminalNaFrente}
       modo={askMode}
       onModo={chooseMode}
       onTemas={() => {
