@@ -378,12 +378,25 @@ code {
   z-index: 30;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   height: var(--bar-h);
   padding: 0 8px;
   border-width: 0 0 1px;
   border-radius: 0;
+}
+
+/* Seletor de visões (Editor / Terminais / Grafo) centralizado na janela inteira,
+   não no espaço da coluna central. Fixo, na faixa da barra de visões. */
+.view-switch {
+  position: fixed;
+  top: var(--bar-h);
+  left: 50%;
+  transform: translateX(-50%);
+  height: var(--bar-h);
+  display: flex;
+  align-items: center;
+  z-index: 31; /* acima de .view-bar (z 30), que fica embaixo na ordem do DOM */
 }
 
 .seg {

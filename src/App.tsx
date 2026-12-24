@@ -572,7 +572,7 @@ export default function App() {
         />
 
         <main className="editor-area">
-          <div className="view-bar glass">
+          <div className="view-switch">
             <div className="seg" role="tablist">
               {VIEWS.map((v) => (
                 <button
@@ -588,6 +588,8 @@ export default function App() {
                 </button>
               ))}
             </div>
+          </div>
+          <div className="view-bar glass">
             <div className="bar-right">
               <button onClick={() => setPalette(true)} title={tooltip("Lista de comandos", SHORTCUTS.palette)}>
                 <Icon name="command" /> Comandos
