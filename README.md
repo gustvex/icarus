@@ -41,7 +41,7 @@ Cada função nova precisa responder: "isso é essencial para o fluxo de código
 
 - Só leitura no Git (sem commit, push ou merge pela interface).
 - Arquivos acima de 2 MB não abrem no editor.
-- Sem busca no projeto, sem terminal integrado e sem paleta de comandos ainda.
+- Sem busca no projeto ainda.
 
 ## Licença
 
