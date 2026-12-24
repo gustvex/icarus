@@ -20,10 +20,12 @@ type Props = {
 export function SidePanel({ root, activeFile, onStatus, tab, onTab }: Props) {
   return (
     <aside className="panel">
-      <nav className="panel-tabs">
+      <nav className="seg panel-tabs" role="tablist">
         {(["git", "claude"] as PanelTab[]).map((t) => (
           <button
             key={t}
+            role="tab"
+            aria-selected={tab === t}
             className={tab === t ? "active" : ""}
             onClick={() => onTab(t)}
           >
