@@ -42,7 +42,7 @@
 .term-vazio-acoes .term-vazio-principal {
   border-color: transparent;
   background: var(--accent);
-  color: var(--bg-0);
+  color: var(--on-accent);
 }
 
 /* Seletor do "+" (sprint 4, item 4): cartão sólido, sem vidro nem desfoque. Kit neomórfico: sombra elevada e raio 24. */
@@ -346,7 +346,7 @@
   border: 0;
   border-radius: var(--neo-r-pilula);
   background: var(--accent);
-  color: var(--bg-0);
+  color: var(--on-accent);
   box-shadow: var(--neo-elevado-pequeno);
 }
 

@@ -11,15 +11,15 @@
   --text: #cfcfcf;
   --text-2: #aaaaae;
   --text-muted: #9a9ca2;
-  --accent: #f8f7f7;
+  --accent: #e8e9ee;
 
   --success: #8fb39a;
-  --warning: #c9b07a;
+  --warning: #aaaaae;
   --error: #d09292;
   --info: #8fa9c6;
   --keyword: #b9b2d8;
   --string: #a9c2a0;
-  --number: #d1b48c;
+  --number: #8ec5c9;
   --function: #a8bfd6;
   --type: #9fc4c0;
   --bg2-rgb: 42, 44, 51;
@@ -2485,7 +2485,7 @@ kbd {
 
 /* Arquivo com alteração no Git: só o nome muda de cor; o ícone segue neutro. */
 .tree-row.file.git-mod .tree-name {
-  color: var(--warning);
+  color: var(--text);
 }
 
 .tree-row.file.git-new .tree-name {

@@ -6,7 +6,7 @@
   /* Superfície e textos (contraste medido na folha 14). */
   --bg-neo: #1e2027;
   --neo-texto: #cfcfcf;
-  --neo-texto-2: #9a9ca2;
+  --neo-texto-2: #aaaaae;
   --neo-desativado: #868991;
 
   /* Sombras (item 51). Deslocamento e desfoque em px. Luz no alto e à esquerda, sombra embaixo e à direita.
@@ -48,7 +48,8 @@
   --neo-foco-largura: 2px;
   --neo-foco-folga: 4px;
 
-  /* ACENTO: monocromático branco-prata, sem âmbar em componentes novos.
-     TROCAR pela tabela do Designer Icarus 2 quando ela sair. */
-  --accent: #e6e7eb;
+  /* Cores da rodada 6 (icarus-design/design-v3/mudancas.md, linhas 118 a 132). Sem âmbar nem areia. */
+  --accent: #e8e9ee;
+  --on-accent: #17181e;
+  --warning: #aaaaae;
 }

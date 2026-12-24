@@ -74,15 +74,15 @@ const GRAFITE: Theme = {
   builtin: true,
   colors: {
     bg0: "#17181e", bg1: "#1e2027", bg2: "#2a2c33", bg3: "#2e3036", border: "#3a3d45", selection: "#3a3d45",
-    textStrong: "#f8f7f7", text: "#cfcfcf", text2: "#aaaaae", textMuted: "#9a9ca2", accent: "#f8f7f7",
-    success: "#8fb39a", warning: "#c9b07a", error: "#d09292", info: "#8fa9c6",
-    keyword: "#b9b2d8", string: "#a9c2a0", number: "#d1b48c", function: "#a8bfd6", type: "#9fc4c0", comment: "#868991",
+    textStrong: "#f8f7f7", text: "#cfcfcf", text2: "#aaaaae", textMuted: "#9a9ca2", accent: "#e8e9ee",
+    success: "#8fb39a", warning: "#aaaaae", error: "#d09292", info: "#8fa9c6",
+    keyword: "#b9b2d8", string: "#a9c2a0", number: "#8ec5c9", function: "#a8bfd6", type: "#9fc4c0", comment: "#868991",
     termBg: "#17181e", termFg: "#cfcfcf",
-    ansi0: "#2a2c33", ansi1: "#d09292", ansi2: "#8fb39a", ansi3: "#c9b07a",
+    ansi0: "#2a2c33", ansi1: "#d09292", ansi2: "#8fb39a", ansi3: "#aaaaae",
     ansi4: "#8fa9c6", ansi5: "#b9b2d8", ansi6: "#9fc4c0", ansi7: "#cfcfcf",
     ansi8: "#868991", ansi9: "#e3b0b0", ansi10: "#b3cdbb", ansi11: "#dccca0",
     ansi12: "#b3c7dc", ansi13: "#cdc7e6", ansi14: "#bcdad6", ansi15: "#f8f7f7",
-    lane0: "#a3b8cc", lane1: "#b7a6c9", lane2: "#9fbfae", lane3: "#cbb592", lane4: "#c49a9a", lane5: "#9ab3b8",
+    lane0: "#a3b8cc", lane1: "#b7a6c9", lane2: "#9fbfae", lane3: "#8ec5c9", lane4: "#c49a9a", lane5: "#9ab3b8",
   },
 };
 
@@ -95,14 +95,14 @@ const DRACULA: Theme = {
   colors: {
     bg0: "#21222c", bg1: "#282a36", bg2: "#313442", bg3: "#3a3d4f", border: "#44475a", selection: "#44475a",
     textStrong: "#ffffff", text: "#f8f8f2", text2: "#c9cbe0", textMuted: "#9aa2c4", accent: "#bd93f9",
-    success: "#50fa7b", warning: "#ffb86c", error: "#ff5555", info: "#8be9fd",
+    success: "#50fa7b", warning: "#aaaaae", error: "#ff5555", info: "#8be9fd",
     keyword: "#ff79c6", string: "#f1fa8c", number: "#bd93f9", function: "#50fa7b", type: "#8be9fd", comment: "#6272a4",
     termBg: "#21222c", termFg: "#f8f8f2",
     ansi0: "#21222c", ansi1: "#ff5555", ansi2: "#50fa7b", ansi3: "#f1fa8c",
     ansi4: "#bd93f9", ansi5: "#ff79c6", ansi6: "#8be9fd", ansi7: "#f8f8f2",
     ansi8: "#6272a4", ansi9: "#ff6e6e", ansi10: "#69ff94", ansi11: "#ffffa5",
     ansi12: "#d6acff", ansi13: "#ff92df", ansi14: "#a4ffff", ansi15: "#ffffff",
-    lane0: "#8be9fd", lane1: "#bd93f9", lane2: "#50fa7b", lane3: "#ffb86c", lane4: "#ff79c6", lane5: "#f1fa8c",
+    lane0: "#8be9fd", lane1: "#bd93f9", lane2: "#50fa7b", lane3: "#8ec5c9", lane4: "#ff79c6", lane5: "#f1fa8c",
   },
 };
 
@@ -115,14 +115,14 @@ const NORD: Theme = {
   colors: {
     bg0: "#272c36", bg1: "#2e3440", bg2: "#3b4252", bg3: "#434c5e", border: "#4c566a", selection: "#434c5e",
     textStrong: "#eceff4", text: "#d8dee9", text2: "#c4ccdb", textMuted: "#a3adbf", accent: "#88c0d0",
-    success: "#a3be8c", warning: "#ebcb8b", error: "#d08790", info: "#81a1c1",
+    success: "#a3be8c", warning: "#aaaaae", error: "#d08790", info: "#81a1c1",
     keyword: "#81a1c1", string: "#a3be8c", number: "#c39ac0", function: "#88c0d0", type: "#8fbcbb", comment: "#8790a6",
     termBg: "#272c36", termFg: "#d8dee9",
     ansi0: "#3b4252", ansi1: "#bf616a", ansi2: "#a3be8c", ansi3: "#ebcb8b",
     ansi4: "#81a1c1", ansi5: "#b48ead", ansi6: "#88c0d0", ansi7: "#e5e9f0",
     ansi8: "#4c566a", ansi9: "#bf616a", ansi10: "#a3be8c", ansi11: "#ebcb8b",
     ansi12: "#81a1c1", ansi13: "#b48ead", ansi14: "#8fbcbb", ansi15: "#eceff4",
-    lane0: "#88c0d0", lane1: "#81a1c1", lane2: "#a3be8c", lane3: "#ebcb8b", lane4: "#b48ead", lane5: "#8fbcbb",
+    lane0: "#88c0d0", lane1: "#81a1c1", lane2: "#a3be8c", lane3: "#8ec5c9", lane4: "#b48ead", lane5: "#8fbcbb",
   },
 };
 
