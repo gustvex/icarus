@@ -3,8 +3,6 @@
    escala de src/ui/escala.css. */
 
 :root {
-  /* Faixa do topo das três colunas: os títulos, o seletor e as abas ficam na mesma linha. */
-  --alt-cabecalho: 52px;
   --fonte-mono: ui-monospace, Menlo, "SF Mono", monospace;
 }
 
@@ -269,8 +267,14 @@
 
 .theme-list,
 .theme-detail {
-  gap: 10px;
-  padding-bottom: 32px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  /* Respiro interno: a sombra dos cartões não corta nas bordas. O pé de 32 px é a faixa que esmaece,
+     então no fim da rolagem o último item aparece inteiro. */
+  padding: 8px 10px 32px 8px;
   mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
 }
 
@@ -282,6 +286,7 @@
   gap: 10px;
 }
 
+.theme-list > *,
 .theme-detail > * {
   flex: none;
 }
