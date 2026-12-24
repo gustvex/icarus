@@ -3,9 +3,18 @@ import { invoke } from "@tauri-apps/api/core";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
-import { subscribeTerm } from "./terminalBus";
+import { atividadeDe, saiuComErro, subscribeTerm } from "./terminalBus";
 import { currentTheme, subscribeTheme, terminalTheme } from "./themes";
-import { DEFAULT_EFFORT, DEFAULT_MODEL, EFFORTS, MODELS, isShell, modelName, sessionName } from "./claudeOptions";
+import {
+  DEFAULT_EFFORT,
+  DEFAULT_MODEL,
+  EFFORTS,
+  MODELS,
+  effortName,
+  isShell,
+  modelName,
+  sessionName,
+} from "./claudeOptions";
 import { ModelPicker } from "./ModelPicker";
 import { Mascote, type Estado, type Forma } from "./Mascote";
 import "./Terminais.css";
@@ -93,9 +102,95 @@ type SurfaceProps = {
   onChangeEffort: (id: string, effort: string) => void;
   onOpenOrquestrador: () => void;
   onOpenSimples: () => void;
-  /** Estado de cada terminal (trabalhando, parado, erro); padrão: parado. */
-  estados?: Record<string, Estado>;
 };
+
+/* ----- Estado de cada terminal (design v2, itens 2 e 3) ----- */
+
+/** Depois de saída recente (ms), o terminal ainda conta como trabalhando. */
+const ATIVO_MS = 3000;
+/** Quanto tempo o mascote fica "concluido" depois de voltar a ficar parado. */
+const CONCLUIDO_MS = 4000;
+/** Intervalo de atualização do estado. */
+const TICK_MS = 500;
+
+type Vida = {
+  estados: Record<string, Estado>;
+  tempos: Record<string, string>;
+  linhas: Record<string, string>;
+};
+
+const VAZIA: Vida = { estados: {}, tempos: {}, linhas: {} };
+
+function rotuloTempo(ultimaSaida: number, agora: number): string {
+  if (ultimaSaida === 0) return "sem saída";
+  const min = Math.floor((agora - ultimaSaida) / 60000);
+  return min < 1 ? "há menos de 1 min" : `há ${min} min`;
+}
+
+/**
+ * Estado, última linha e tempo de cada terminal, recalculados a cada 500 ms.
+ * Só atualiza a tela quando algo muda de fato.
+ */
+function useVida(sessions: TermInfo[]): Vida {
+  const [vida, setVida] = useState<Vida>(VAZIA);
+  const sessoesRef = useRef(sessions);
+  const anteriorRef = useRef<Record<string, Estado>>({});
+  const concluidoAteRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    sessoesRef.current = sessions;
+  }, [sessions]);
+
+  useEffect(() => {
+    const tick = () => {
+      const agora = Date.now();
+      const estados: Record<string, Estado> = {};
+      const tempos: Record<string, string> = {};
+      const linhas: Record<string, string> = {};
+
+      for (const s of sessoesRef.current) {
+        const { ultimaSaida, ultimaLinha } = atividadeDe(s.id);
+        let estado: Estado;
+        if (s.ended) {
+          estado = saiuComErro(s.id) ? "erro" : "parado";
+        } else if (agora - ultimaSaida < ATIVO_MS) {
+          estado = "trabalhando";
+        } else {
+          // Acabou de parar: mostra "concluido" por alguns segundos.
+          if (anteriorRef.current[s.id] === "trabalhando") {
+            concluidoAteRef.current[s.id] = agora + CONCLUIDO_MS;
+          }
+          estado = (concluidoAteRef.current[s.id] ?? 0) > agora ? "concluido" : "parado";
+        }
+        estados[s.id] = estado;
+        tempos[s.id] = rotuloTempo(ultimaSaida, agora);
+        linhas[s.id] = ultimaLinha;
+      }
+
+      anteriorRef.current = estados;
+      const proximo: Vida = { estados, tempos, linhas };
+      setVida((antes) => (JSON.stringify(antes) === JSON.stringify(proximo) ? antes : proximo));
+    };
+
+    tick();
+    const id = setInterval(tick, TICK_MS);
+    return () => clearInterval(id);
+  }, []);
+
+  return vida;
+}
+
+const ROTULO_ESTADO: Record<Estado, string> = {
+  trabalhando: "Trabalhando",
+  parado: "Parado",
+  concluido: "Concluído",
+  erro: "Erro",
+};
+
+/** Cores da borda esquerda dos cartões dos filhos, em ordem. */
+const CORES_FILHOS = ["var(--info)", "var(--success)", "var(--warning)", "var(--accent)"];
+
+const nomeDe = (s: TermInfo) => (s.papel === "orquestrador" ? "orquestrador" : sessionName(s.model));
 
 /** Estado vazio (tela 09 com os botões da 11b): terminal de traço, mascote e as duas ações. */
 function TerminalVazio({ onOrquestrador, onSimples }: { onOrquestrador: () => void; onSimples: () => void }) {
@@ -123,9 +218,52 @@ function TerminalVazio({ onOrquestrador, onSimples }: { onOrquestrador: () => vo
   );
 }
 
+/** Conteúdo do cabeçalho de um painel: mascote, bolinha de estado, nome, seletor (Claude) e fechar. */
+function CabecalhoPainel({
+  s,
+  estado,
+  onChangeModel,
+  onChangeEffort,
+  onClose,
+}: {
+  s: TermInfo;
+  estado: Estado;
+  onChangeModel: (id: string, model: string) => void;
+  onChangeEffort: (id: string, effort: string) => void;
+  onClose: (id: string) => void;
+}) {
+  const name = nomeDe(s);
+  return (
+    <>
+      <Mascote forma={s.forma} tamanho={24} estado={estado} />
+      <span className={`estado-dot ${estado}`} aria-hidden="true" />
+      <span className="term-pane-title">{name}</span>
+      {!isShell(s.model) && (
+        <ModelPicker
+          key={s.id}
+          model={s.model}
+          effort={s.effort}
+          onModel={(model) => onChangeModel(s.id, model)}
+          onEffort={(effort) => onChangeEffort(s.id, effort)}
+        />
+      )}
+      <button
+        className="pill-close"
+        aria-label={`Fechar ${name}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClose(s.id);
+        }}
+      >
+        ×
+      </button>
+    </>
+  );
+}
+
 /**
- * Abas (uma por terminal) e os terminais lado a lado: cada um com cabeçalho próprio.
- * O terminal Claude traz o seletor de modelo e esforço no cabeçalho; o terminal comum não.
+ * Abas (uma por terminal) e os terminais. Sem orquestrador: lado a lado, cada um com cabeçalho.
+ * Com orquestrador: a primeira aba, o orquestrador no centro e os filhos em cartões embaixo.
  */
 export function TerminalSurface({
   sessions,
@@ -137,31 +275,44 @@ export function TerminalSurface({
   onChangeEffort,
   onOpenOrquestrador,
   onOpenSimples,
-  estados = {},
 }: SurfaceProps) {
+  const vida = useVida(sessions);
+  const orquestrador = sessions.find((s) => s.papel === "orquestrador");
+  const [centroId, setCentroId] = useState<string | null>(null);
+  // Com orquestrador, o centro é o terminal escolhido (padrão: o orquestrador).
+  const centro = orquestrador ? (sessions.find((s) => s.id === centroId) ?? orquestrador) : undefined;
+  const ativoId = centro ? centro.id : activeId;
+
+  const escolher = (id: string) => {
+    if (orquestrador) setCentroId(id);
+    onSelect(id);
+  };
+
   // Terminais comuns à esquerda e Claude à direita, na mesma faixa; dentro de cada grupo segue a criação.
-  const panes = [
-    ...sessions.filter((s) => isShell(s.model)),
-    ...sessions.filter((s) => !isShell(s.model)),
-  ];
+  const lado = [...sessions.filter((s) => isShell(s.model)), ...sessions.filter((s) => !isShell(s.model))];
+  // Com orquestrador, ele é sempre a primeira aba.
+  const abas = orquestrador ? [orquestrador, ...sessions.filter((s) => s !== orquestrador)] : sessions;
+  const filhos = centro ? sessions.filter((s) => s.id !== centro.id) : [];
 
   return (
     <div className="term-surface">
       <div className="term-bar">
         <div className="term-pills" role="tablist">
-          {sessions.map((s) => {
-            const name = sessionName(s.model);
+          {abas.map((s) => {
+            const name = nomeDe(s);
+            const estado = vida.estados[s.id] ?? "parado";
+            const ativa = s.id === ativoId;
             return (
               <div
                 key={s.id}
                 role="tab"
-                aria-selected={s.id === activeId}
-                className={`term-pill ${s.id === activeId ? "active" : ""}`}
-                onClick={() => onSelect(s.id)}
+                aria-selected={ativa}
+                className={`term-pill ${ativa ? "active" : ""} ${s.papel ? "orquestrador" : ""}`}
+                onClick={() => escolher(s.id)}
               >
-                <Mascote forma={s.forma} tamanho={20} variante="aba" estado={estados[s.id] ?? "parado"} />
-                <span className={`dot ${s.ended ? "ended" : "live"}`} />
-                <span>{name}</span>
+                <Mascote forma={s.forma} tamanho={20} variante="aba" estado={estado} />
+                <span className={`estado-dot ${estado}`} aria-hidden="true" />
+                <span className="term-pill-nome">{name}</span>
                 <button
                   className="pill-close"
                   aria-label={`Fechar ${name}`}
@@ -184,41 +335,92 @@ export function TerminalSurface({
         {sessions.length === 0 && (
           <TerminalVazio onOrquestrador={onOpenOrquestrador} onSimples={onOpenSimples} />
         )}
-        {sessions.length > 0 && (
+
+        {sessions.length > 0 && centro && (
+          <div className="orq">
+            <section className="term-pane orq-centro active" aria-label={nomeDe(centro)}>
+              <header className="term-pane-head">
+                <CabecalhoPainel
+                  s={centro}
+                  estado={vida.estados[centro.id] ?? "parado"}
+                  onChangeModel={onChangeModel}
+                  onChangeEffort={onChangeEffort}
+                  onClose={onClose}
+                />
+              </header>
+              <div className="term-slot">
+                <TerminalPane id={centro.id} active />
+              </div>
+            </section>
+
+            <div className="orq-filhos">
+              <div className="orq-filhos-cab">
+                <span className="orq-filhos-titulo">Terminais filhos · {filhos.length}</span>
+                <span className="muted small">Clique num cartão para trazê-lo ao centro</span>
+              </div>
+              <div className="orq-cartoes">
+                {filhos.map((s, i) => {
+                  const estado = vida.estados[s.id] ?? "parado";
+                  const linha = vida.linhas[s.id] ?? "";
+                  return (
+                    <div
+                      key={s.id}
+                      role="button"
+                      tabIndex={0}
+                      className="orq-cartao"
+                      style={{ borderLeftColor: CORES_FILHOS[i % CORES_FILHOS.length] }}
+                      onClick={() => escolher(s.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          escolher(s.id);
+                        }
+                      }}
+                    >
+                      <Mascote forma={s.forma} tamanho={24} estado={estado} />
+                      <div className="orq-cartao-corpo">
+                        <div className="orq-cartao-topo">
+                          <span className="orq-cartao-nome">{nomeDe(s)}</span>
+                          <span className={`estado-chip ${estado}`}>{ROTULO_ESTADO[estado]}</span>
+                        </div>
+                        <div className="orq-cartao-modelo muted small">
+                          {isShell(s.model) ? "Sem modelo" : effortName(s.effort)}
+                        </div>
+                        <div className="orq-ultima" title={linha}>
+                          {linha || "Sem saída ainda"}
+                        </div>
+                        <div className="orq-cartao-rodape muted small">
+                          <span>{vida.tempos[s.id] ?? "sem saída"}</span>
+                          <span>Arquivo em edição: não detectado</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {sessions.length > 0 && !centro && (
           <div className="term-row">
-            {panes.map((s) => {
-              const name = sessionName(s.model);
+            {lado.map((s) => {
               const isActive = s.id === activeId;
               return (
                 <section
                   key={s.id}
                   className={`term-pane ${isActive ? "active" : ""}`}
-                  aria-label={name}
+                  aria-label={nomeDe(s)}
                   onMouseDown={() => onSelect(s.id)}
                 >
                   <header className="term-pane-head">
-                    <Mascote forma={s.forma} tamanho={24} estado={estados[s.id] ?? "parado"} />
-                    <span className={`dot ${s.ended ? "ended" : "live"}`} />
-                    <span className="term-pane-title">{name}</span>
-                    {!isShell(s.model) && (
-                      <ModelPicker
-                        key={s.id}
-                        model={s.model}
-                        effort={s.effort}
-                        onModel={(model) => onChangeModel(s.id, model)}
-                        onEffort={(effort) => onChangeEffort(s.id, effort)}
-                      />
-                    )}
-                    <button
-                      className="pill-close"
-                      aria-label={`Fechar ${name}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onClose(s.id);
-                      }}
-                    >
-                      ×
-                    </button>
+                    <CabecalhoPainel
+                      s={s}
+                      estado={vida.estados[s.id] ?? "parado"}
+                      onChangeModel={onChangeModel}
+                      onChangeEffort={onChangeEffort}
+                      onClose={onClose}
+                    />
                   </header>
                   <div className="term-slot">
                     <TerminalPane id={s.id} active={isActive} />
